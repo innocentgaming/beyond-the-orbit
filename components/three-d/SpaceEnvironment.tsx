@@ -709,13 +709,21 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
 
   const isCompactDesktop = !isMobile && size.width < 1280;
 
-  // Framed behind the right-side astronaut (desktop) / upper center (mobile)
+  // Composition:
+  // - Earth: center-left behind astronaut (clearly visible continents, oceans, clouds & glow)
+  // - Moon: far upper-right background at a deeper Z plane (smaller, distinct depth)
+  // - ISS: lower/mid-right flank of Earth so it never interferes with left-side heading
   const earthPos: [number, number, number] = isMobile
-    ? [0.0, 0.78, -8.2]
+    ? [-0.15, 0.72, -8.2]
     : isCompactDesktop
-      ? [2.0, -0.2, -8.2]
-      : [2.15, -0.18, -8.2];
-  const earthTargetRadius = isMobile ? 1.38 : isCompactDesktop ? 1.85 : 2.15;
+      ? [0.15, -0.18, -7.8]
+      : [0.25, -0.15, -7.8];
+  const earthTargetRadius = isMobile ? 1.32 : isCompactDesktop ? 1.68 : 1.95;
+  const moonPos: [number, number, number] = isMobile
+    ? [1.45, 2.05, -12.0]
+    : isCompactDesktop
+      ? [3.2, 1.9, -12.5]
+      : [3.65, 2.05, -12.5];
 
   const earthFit = useMemo(() => {
     if (!earthGltf) return null;
@@ -744,7 +752,7 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     box.getSize(sizeVec);
     box.getCenter(center);
     const radius = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001) / 2;
-    const targetR = isMobile ? 0.3 : 0.46;
+    const targetR = isMobile ? 0.34 : 0.52;
     const scale = targetR / radius;
     return {
       scale,
@@ -764,7 +772,7 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     box.getSize(sizeVec);
     box.getCenter(center);
     const maxAxis = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001);
-    const targetSpan = isMobile ? 0.92 : 1.45;
+    const targetSpan = isMobile ? 0.76 : 1.18;
     const scale = targetSpan / maxAxis;
     return {
       scale,
@@ -784,20 +792,19 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
       earthRef.current.rotation.y += d * 0.028;
     }
     if (moonOrbitRef.current) {
-      moonOrbitRef.current.rotation.y += d * 0.032;
+      moonOrbitRef.current.position.y = moonPos[1] + Math.sin(t * 0.14) * 0.08;
     }
     if (moonSpinRef.current) {
-      moonSpinRef.current.rotation.y += d * 0.045;
+      moonSpinRef.current.rotation.y += d * 0.04;
     }
     if (issOrbitRef.current) {
-      // Smooth front-hemisphere sunlit arc so ISS glides gracefully across Earth
-      // and never disappears behind the planet for long periods.
-      issOrbitRef.current.rotation.y = Math.sin(t * 0.14) * 0.72;
-      issOrbitRef.current.position.y = earthPos[1] + Math.sin(t * 0.18) * 0.22;
+      // Gentle lower-right sunlit sweep around Earth so ISS stays clear of the left heading
+      issOrbitRef.current.rotation.y = Math.sin(t * 0.12) * 0.35;
+      issOrbitRef.current.position.y = earthPos[1] + Math.sin(t * 0.16) * 0.14;
     }
     if (issSpinRef.current) {
-      issSpinRef.current.rotation.z = Math.sin(t * 0.35) * 0.08;
-      issSpinRef.current.rotation.x = 0.26 + Math.cos(t * 0.25) * 0.06;
+      issSpinRef.current.rotation.z = Math.sin(t * 0.32) * 0.06;
+      issSpinRef.current.rotation.x = 0.22 + Math.cos(t * 0.22) * 0.05;
     }
   });
 
@@ -844,29 +851,24 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
         </group>
       )}
 
-      {/* Official NASA Moon orbiting Earth */}
+      {/* Official NASA Moon in far upper-right background at a distinct depth */}
       {moonGltf && moonFit && (
-        <group position={earthPos}>
-          <group ref={moonOrbitRef} rotation={[0.14, 2.35, -0.08]}>
-            <group
-              ref={moonSpinRef}
-              position={[earthTargetRadius + (isMobile ? 0.95 : 1.55), isMobile ? 0.95 : 1.38, 0.7]}
-            >
-              <group position={moonFit.offset} scale={moonFit.scale}>
-                <primitive object={moonGltf.scene} />
-              </group>
+        <group ref={moonOrbitRef} position={moonPos}>
+          <group ref={moonSpinRef} rotation={[0.12, 1.4, -0.06]}>
+            <group position={moonFit.offset} scale={moonFit.scale}>
+              <primitive object={moonGltf.scene} />
             </group>
           </group>
         </group>
       )}
 
-      {/* International Space Station (ISS) in visible sunlit front-hemisphere arc */}
+      {/* International Space Station (ISS) — small supporting element clear of heading */}
       {issGltf && issFit && (
-        <group ref={issOrbitRef} position={earthPos} rotation={[0.16, -0.35, 0.12]}>
+        <group ref={issOrbitRef} position={earthPos} rotation={[0.14, 0.15, 0.08]}>
           <group
             ref={issSpinRef}
-            position={[-(earthTargetRadius + (isMobile ? 0.42 : 0.65)), isMobile ? 0.88 : 1.32, 1.45]}
-            rotation={[0.26, 0.72, -0.16]}
+            position={[earthTargetRadius + (isMobile ? 0.35 : 0.72), isMobile ? -0.95 : -1.42, 1.45]}
+            rotation={[0.22, -0.55, 0.14]}
           >
             <group position={issFit.offset} scale={issFit.scale}>
               <primitive object={issGltf.scene} />

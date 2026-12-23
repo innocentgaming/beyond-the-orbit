@@ -192,6 +192,12 @@ interface AstronautRigProps {
   onLoadError: (msg: string) => void;
 }
 
+// Right-side foreground placement (center-right) with front three-quarter orientation
+// nasa-emu.glb faces -Z in local space after node +90° X rotation;
+// Math.PI turns the visor & chest DCM toward the camera, -0.38 angles slightly left toward Earth & title.
+const BASE_ROT_Y_DESKTOP = Math.PI - 0.38;
+const BASE_ROT_Y_MOBILE = Math.PI - 0.16;
+
 function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProps) {
   const { gl, size } = useThree();
   const outerRef = useRef<THREE.Group>(null);
@@ -298,26 +304,27 @@ function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProp
     };
   }, [actions, gltf, reducedMotion]);
 
-  // Right-side foreground placement with clear margin under header & subtle zero-gravity float
-  const baseX = isMobile ? 0.0 : isCompactDesktop ? 1.48 : 1.7;
-  const baseY = isMobile ? 0.72 : -0.14;
-  const baseZ = isMobile ? 0.0 : 0.25;
+  // Center-right foreground placement with clear margin under header & subtle zero-gravity float
+  const baseX = isMobile ? 0.0 : isCompactDesktop ? 1.58 : 1.85;
+  const baseY = isMobile ? 0.72 : -0.1;
+  const baseZ = isMobile ? 0.0 : 0.35;
+  const baseRotY = isMobile ? BASE_ROT_Y_MOBILE : BASE_ROT_Y_DESKTOP;
 
   useFrame((state, delta) => {
     if (!outerRef.current) return;
     const t = state.clock.getElapsedTime();
     const d = Math.min(delta, 0.05);
 
-    const mouseY = !isMobile && !reducedMotion ? state.pointer.x * 0.24 : 0;
-    const mouseX = !isMobile && !reducedMotion ? -state.pointer.y * 0.1 : 0;
+    const mouseY = !isMobile && !reducedMotion ? state.pointer.x * 0.2 : 0;
+    const mouseX = !isMobile && !reducedMotion ? -state.pointer.y * 0.08 : 0;
 
-    const swayY = reducedMotion ? 0 : Math.sin(t * 0.3) * 0.09;
-    const swayX = reducedMotion ? 0 : Math.cos(t * 0.22) * 0.035;
-    const driftZ = reducedMotion ? 0 : Math.sin(t * 0.25) * 0.03;
+    const swayY = reducedMotion ? 0 : Math.sin(t * 0.28) * 0.085;
+    const swayX = reducedMotion ? 0 : Math.cos(t * 0.22) * 0.03;
+    const driftZ = reducedMotion ? 0 : Math.sin(t * 0.24) * 0.035;
 
     outerRef.current.rotation.y = THREE.MathUtils.lerp(
       outerRef.current.rotation.y,
-      -0.3 + mouseY + swayY,
+      baseRotY + mouseY + swayY,
       d * 2.2
     );
     outerRef.current.rotation.x = THREE.MathUtils.lerp(
@@ -327,12 +334,12 @@ function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProp
     );
     outerRef.current.rotation.z = THREE.MathUtils.lerp(
       outerRef.current.rotation.z,
-      driftZ,
+      -0.06 + driftZ,
       d * 1.8
     );
     outerRef.current.position.x = THREE.MathUtils.lerp(
       outerRef.current.position.x,
-      baseX + (!isMobile && !reducedMotion ? state.pointer.x * 0.08 : 0),
+      baseX + (!isMobile && !reducedMotion ? state.pointer.x * 0.07 : 0),
       d * 1.8
     );
     outerRef.current.position.y = THREE.MathUtils.lerp(
@@ -349,11 +356,11 @@ function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProp
   return (
     <Float
       speed={reducedMotion ? 0 : 1.05}
-      rotationIntensity={reducedMotion ? 0 : 0.08}
-      floatIntensity={reducedMotion ? 0 : 0.26}
+      rotationIntensity={reducedMotion ? 0 : 0.07}
+      floatIntensity={reducedMotion ? 0 : 0.24}
       floatingRange={[-0.08, 0.08]}
     >
-      <group ref={outerRef} position={[baseX, baseY, baseZ]}>
+      <group ref={outerRef} position={[baseX, baseY, baseZ]} rotation={[0.04, baseRotY, -0.06]}>
         <group position={normalizedOffset} scale={normalizedScale}>
           <primitive object={gltf.scene} />
         </group>
@@ -398,12 +405,14 @@ function SpaceStage({ isMobile, reducedMotion }: { isMobile: boolean; reducedMot
       <ambientLight intensity={0.28} color="#a9beff" />
       <hemisphereLight args={['#5cc9ff', '#160d33', 0.5]} />
 
-      {/* Strong solar key light from upper-right for dramatic planet terminator & astronaut modeling */}
+      {/* Strong solar key light from upper-right for dramatic planet terminator & visor highlight */}
       <directionalLight position={[9, 5.5, 6]} intensity={2.9} color="#fff7ed" />
-      {/* Cool blue rim light separating suit edge */}
-      <directionalLight position={[-6, 2.5, -1.5]} intensity={2.2} color="#48C6FF" />
+      {/* Gentle front-left fill so front EVA chest DCM, gloves & patches read clearly */}
+      <directionalLight position={[-3.5, 1.8, 5.5]} intensity={1.05} color="#dbeafe" />
+      {/* Cool blue rim light separating suit edge from deep space */}
+      <directionalLight position={[-6, 2.5, -1.5]} intensity={2.15} color="#48C6FF" />
       {/* Subtle violet backlight */}
-      <directionalLight position={[4, -2, -4]} intensity={1.6} color="#8B5CF6" />
+      <directionalLight position={[4, -2, -4]} intensity={1.55} color="#8B5CF6" />
 
       {/* Multi-Nebulae backdrop, procedural stars, Earth, Moon & ISS */}
       <SpaceEnvironment isMobile={isMobile} reducedMotion={reducedMotion} />

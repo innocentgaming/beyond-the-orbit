@@ -24,9 +24,9 @@ const MODEL_URL = '/assets/models/nasa-emu.glb';
 const BASIS_PATH = '/basis/';
 const DRACO_PATH = '/draco/gltf/';
 // Generous viewport margin so complete helmet-to-boots silhouette sits cleanly inside frame
-const TARGET_HEIGHT_DESKTOP = 1.72;
-const TARGET_HEIGHT_COMPACT = 1.52;
-const TARGET_HEIGHT_MOBILE = 1.38;
+const TARGET_HEIGHT_DESKTOP = 2.05;
+const TARGET_HEIGHT_COMPACT = 1.78;
+const TARGET_HEIGHT_MOBILE = 1.55;
 
 /**
  * Calibrates NASA EMU materials exported from Maya/Blender:
@@ -368,42 +368,44 @@ function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProp
 function SpaceStage({ isMobile, reducedMotion }: { isMobile: boolean; reducedMotion: boolean }) {
   return (
     <>
-      <Environment resolution={128} frames={1}>
-        <Lightformer
-          form="ring"
-          intensity={1.35}
-          color="#48C6FF"
-          position={[-5, 3, 2]}
-          scale={8}
-        />
-        <Lightformer
-          form="ring"
-          intensity={1.15}
-          color="#8B5CF6"
-          position={[5, -2, -2]}
-          scale={7}
-        />
-        <Lightformer
-          form="circle"
-          intensity={1.8}
-          color="#f1f5f9"
-          position={[3, 5, 5]}
-          scale={4}
-        />
-      </Environment>
+      <CanvasErrorBoundary fallback={null}>
+        <Environment resolution={128} frames={1}>
+          <Lightformer
+            form="ring"
+            intensity={1.6}
+            color="#48C6FF"
+            position={[-5, 3, 2]}
+            scale={8}
+          />
+          <Lightformer
+            form="ring"
+            intensity={1.35}
+            color="#8B5CF6"
+            position={[5, -2, -2]}
+            scale={7}
+          />
+          <Lightformer
+            form="circle"
+            intensity={2.2}
+            color="#f8fafc"
+            position={[3, 5, 5]}
+            scale={4}
+          />
+        </Environment>
+      </CanvasErrorBoundary>
 
-      {/* Restrained ambient so Earth's night side shows cinematic shadow */}
-      <ambientLight intensity={0.2} color="#9db4ff" />
-      <hemisphereLight args={['#48C6FF', '#0d0921', 0.38]} />
+      {/* Balanced ambient so Earth's night side stays dramatic while suit reads clearly */}
+      <ambientLight intensity={0.28} color="#a9beff" />
+      <hemisphereLight args={['#5cc9ff', '#160d33', 0.5]} />
 
       {/* Strong solar key light from upper-right for dramatic planet terminator & astronaut modeling */}
-      <directionalLight position={[9, 5.5, 6]} intensity={2.6} color="#fff7ed" />
+      <directionalLight position={[9, 5.5, 6]} intensity={2.9} color="#fff7ed" />
       {/* Cool blue rim light separating suit edge */}
-      <directionalLight position={[-6, 2.5, -1.5]} intensity={1.9} color="#48C6FF" />
+      <directionalLight position={[-6, 2.5, -1.5]} intensity={2.2} color="#48C6FF" />
       {/* Subtle violet backlight */}
-      <directionalLight position={[4, -2, -4]} intensity={1.35} color="#8B5CF6" />
+      <directionalLight position={[4, -2, -4]} intensity={1.6} color="#8B5CF6" />
 
-      {/* Multi-Nebulae backdrop, procedural stars, NASA Earth & NASA Moon */}
+      {/* Multi-Nebulae backdrop, procedural stars, Earth, Moon & ISS */}
       <SpaceEnvironment isMobile={isMobile} reducedMotion={reducedMotion} />
     </>
   );
@@ -471,15 +473,19 @@ export function HeroAstronautScene() {
           }}
           className="h-full w-full"
         >
+          <CameraRig isMobile={isMobile} reducedMotion={reducedMotion} />
           <Suspense fallback={null}>
-            <CameraRig isMobile={isMobile} reducedMotion={reducedMotion} />
             <SpaceStage isMobile={isMobile} reducedMotion={reducedMotion} />
-            <AstronautRig
-              isMobile={isMobile}
-              reducedMotion={reducedMotion}
-              onLoadError={setLoadError}
-            />
           </Suspense>
+          <CanvasErrorBoundary fallback={null}>
+            <Suspense fallback={null}>
+              <AstronautRig
+                isMobile={isMobile}
+                reducedMotion={reducedMotion}
+                onLoadError={setLoadError}
+              />
+            </Suspense>
+          </CanvasErrorBoundary>
         </Canvas>
       </div>
     </CanvasErrorBoundary>

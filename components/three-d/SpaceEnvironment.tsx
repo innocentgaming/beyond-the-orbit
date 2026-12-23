@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Stars, useTexture } from '@react-three/drei';
+import { Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
@@ -10,7 +10,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const EARTH_URL = '/assets/models/earth-clouds.glb';
-const MOON_URL = '/assets/models/moon-small.glb';
+const MOON_URL = '/assets/models/moon.glb';
 const ISS_URL = '/assets/models/iss.glb';
 const BASIS_PATH = '/basis/';
 const DRACO_PATH = '/draco/gltf/';
@@ -164,23 +164,54 @@ function useOptionalGLTF(url: string) {
 }
 
 /**
+ * Non-suspending texture hook so the 3D scene (stars, procedural nebula,
+ * lighting, astronaut, Earth) renders immediately on Frame 1 without waiting
+ * for multi-megabyte backdrop PNGs inside a Suspense boundary.
+ */
+function useOptionalTexture(url: string) {
+  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    let disposed = false;
+    const loader = new THREE.TextureLoader();
+
+    loader.load(
+      url,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        setTexture(tex);
+      },
+      undefined,
+      (err) => {
+        if (!disposed) {
+          console.warn(`[SpaceEnvironment] Failed to load texture ${url}:`, err);
+        }
+      }
+    );
+
+    return () => {
+      disposed = true;
+    };
+  }, [url]);
+
+  return texture;
+}
+
+/**
  * Multi-layer deep-space galaxy & nebula environment:
- * - Vivid yet balanced procedural GLSL fBm cosmic cloud field (blue, violet, purple, cyan)
- * - High-visibility nebula-background.png & galaxy-bg.jpg with soft edge vignettes
- * - No double-attenuation, dark cosmic voids preserved for high-contrast depth
+ * - Vivid procedural GLSL fBm cosmic cloud field renders immediately on Frame 1
+ * - galaxy-bg.jpg and nebula-background.png fade in asynchronously (no Suspense block)
  */
 function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
   const groupRef = useRef<THREE.Group>(null);
   const deepMatRef = useRef<THREE.ShaderMaterial>(null);
-  const [galaxyTex, nebulaTex] = useTexture([
-    '/images/galaxy-bg.jpg',
-    '/assets/textures/galaxy/nebula-background.png',
-  ]);
-
-  useEffect(() => {
-    galaxyTex.colorSpace = THREE.SRGBColorSpace;
-    nebulaTex.colorSpace = THREE.SRGBColorSpace;
-  }, [galaxyTex, nebulaTex]);
+  const galaxyTex = useOptionalTexture('/images/galaxy-bg.jpg');
+  const nebulaTex = useOptionalTexture('/assets/textures/galaxy/nebula-background.png');
 
   const galaxyMat = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -188,9 +219,10 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uMap: { value: galaxyTex },
+        uMap: { value: null as THREE.Texture | null },
+        uHasMap: { value: 0 },
         uTint: { value: new THREE.Color('#93c5fd') },
-        uOpacity: { value: 0.58 },
+        uOpacity: { value: 0.62 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -201,21 +233,23 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
       `,
       fragmentShader: `
         uniform sampler2D uMap;
+        uniform float uHasMap;
         uniform vec3 uTint;
         uniform float uOpacity;
         varying vec2 vUv;
         void main() {
+          if (uHasMap < 0.5) discard;
           vec4 tex = texture2D(uMap, vUv);
           float dist = length((vUv - 0.5) * vec2(1.88, 2.02));
           float vignette = smoothstep(1.0, 0.22, dist);
           float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 col = pow(tex.rgb, vec3(0.88)) * uTint * 1.15;
-          float alpha = uOpacity * vignette * smoothstep(0.02, 0.35, luma);
+          vec3 col = pow(tex.rgb, vec3(0.86)) * uTint * 1.2;
+          float alpha = uOpacity * vignette * smoothstep(0.02, 0.34, luma);
           gl_FragColor = vec4(col, alpha);
         }
       `,
     });
-  }, [galaxyTex]);
+  }, []);
 
   const nebulaMat = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -223,10 +257,11 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uMap: { value: nebulaTex },
+        uMap: { value: null as THREE.Texture | null },
+        uHasMap: { value: 0 },
         uTint: { value: new THREE.Color('#a855f7') },
         uAccent: { value: new THREE.Color('#22d3ee') },
-        uOpacity: { value: 0.72 },
+        uOpacity: { value: 0.78 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -237,24 +272,40 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
       `,
       fragmentShader: `
         uniform sampler2D uMap;
+        uniform float uHasMap;
         uniform vec3 uTint;
         uniform vec3 uAccent;
         uniform float uOpacity;
         varying vec2 vUv;
         void main() {
+          if (uHasMap < 0.5) discard;
           vec4 tex = texture2D(uMap, vUv);
           float dist = length((vUv - 0.5) * vec2(1.88, 2.02));
           float vignette = smoothstep(1.0, 0.16, dist);
           float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
           vec3 tintMix = mix(uTint, uAccent, smoothstep(0.15, 0.78, vUv.x));
-          vec3 lifted = pow(max(tex.rgb, vec3(0.0)), vec3(0.82));
-          vec3 col = lifted * mix(vec3(1.0), tintMix, 0.65) * 1.25;
+          vec3 lifted = pow(max(tex.rgb, vec3(0.0)), vec3(0.8));
+          vec3 col = lifted * mix(vec3(1.0), tintMix, 0.65) * 1.3;
           float mask = smoothstep(0.015, 0.28, luma);
           gl_FragColor = vec4(col, uOpacity * vignette * mask);
         }
       `,
     });
-  }, [nebulaTex]);
+  }, []);
+
+  useEffect(() => {
+    if (galaxyTex) {
+      galaxyMat.uniforms.uMap.value = galaxyTex;
+      galaxyMat.uniforms.uHasMap.value = 1;
+    }
+  }, [galaxyTex, galaxyMat]);
+
+  useEffect(() => {
+    if (nebulaTex) {
+      nebulaMat.uniforms.uMap.value = nebulaTex;
+      nebulaMat.uniforms.uHasMap.value = 1;
+    }
+  }, [nebulaTex, nebulaMat]);
 
   // Procedural multi-octave fBm nebula wash with vivid linear-safe colors & dark voids
   const deepGlowMat = useMemo(() => {
@@ -660,11 +711,11 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
 
   // Framed behind the right-side astronaut (desktop) / upper center (mobile)
   const earthPos: [number, number, number] = isMobile
-    ? [0.0, 0.78, -8.8]
+    ? [0.0, 0.78, -8.2]
     : isCompactDesktop
-      ? [2.05, -0.25, -8.8]
-      : [2.25, -0.28, -8.8];
-  const earthTargetRadius = isMobile ? 1.32 : isCompactDesktop ? 1.72 : 1.98;
+      ? [2.0, -0.2, -8.2]
+      : [2.15, -0.18, -8.2];
+  const earthTargetRadius = isMobile ? 1.38 : isCompactDesktop ? 1.85 : 2.15;
 
   const earthFit = useMemo(() => {
     if (!earthGltf) return null;
@@ -693,7 +744,7 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     box.getSize(sizeVec);
     box.getCenter(center);
     const radius = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001) / 2;
-    const targetR = isMobile ? 0.24 : 0.36;
+    const targetR = isMobile ? 0.3 : 0.46;
     const scale = targetR / radius;
     return {
       scale,

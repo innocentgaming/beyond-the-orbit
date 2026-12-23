@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic';
 import { AboutSection } from '@/components/about/AboutSection';
+import { SkillsConstellation } from '@/components/skills/SkillsConstellation';
 
 const HeroAstronautScene = dynamic(
   () =>
@@ -168,6 +169,9 @@ export default function HomePage() {
 
       {/* Phase 2 — About Me Section */}
       <AboutSection />
+
+      {/* Phase 3 — Skills Constellation Section */}
+      <SkillsConstellation />
     </div>
   );
 }

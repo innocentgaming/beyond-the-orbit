@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
+import { CinematicCursor } from '@/components/ui/CinematicCursor';
 import '../styles/global.css';
 
 const inter = Inter({
@@ -37,6 +38,7 @@ export default function RootLayout({
       className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen overflow-x-hidden bg-orbit-bg font-body text-slate-100 antialiased">
+        <CinematicCursor />
         {children}
       </body>
     </html>

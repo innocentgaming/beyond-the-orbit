@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADITYA — BEYOND THE ORBIT | 3D Astronaut Preview</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 60% 35%, #111b3d 0%, #050816 62%);
+      color: #f8fafc;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+    #hud {
+      position: fixed;
+      top: 20px;
+      left: 24px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #hud h1 {
+      font-size: 16px;
+      letter-spacing: 0.16em;
+      color: #48C6FF;
+    }
+    #hud p {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    #controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      z-index: 10;
+      background: rgba(11, 16, 38, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(72, 198, 255, 0.25);
+      border-radius: 999px;
+      padding: 8px 16px;
+    }
+    button {
+      background: transparent;
+      color: #e2e8f0;
+      border: 1px solid rgba(139, 92, 246, 0.4);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover {
+      background: rgba(72, 198, 255, 0.2);
+      border-color: #48C6FF;
+      color: #fff;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1>ADITYA — BEYOND THE ORBIT</h1>
+    <p id="status">Loading astronaut-orbit.glb...</p>
+  </div>
+  <div id="controls">
+    <button id="btnFront">Front</button>
+    <button id="btnBack">Back</button>
+    <button id="btnSide">Side</button>
+    <button id="btnFloat">Toggle Float</button>
+    <button id="btnWire">Wireframe</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0.55, 0.25, 3.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.05, 0);
+
+    // Cinematic lighting
+    scene.add(new THREE.AmbientLight('#cbd5f5', 0.35));
+    const key = new THREE.DirectionalLight('#ffffff', 2.0);
+    key.position.set(4, 5, 6);
+    scene.add(key);
+
+    const rimBlue = new THREE.DirectionalLight('#48C6FF', 2.2);
+    rimBlue.position.set(-5, 2, -2);
+    scene.add(rimBlue);
+
+    const rimViolet = new THREE.DirectionalLight('#8B5CF6', 2.0);
+    rimViolet.position.set(5, -1, -3);
+    scene.add(rimViolet);
+
+    // Subtle starfield
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(900 * 3);
+    for (let i = 0; i < starPos.length; i++) {
+      starPos[i] = (Math.random() - 0.5) * 40;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#cbd5e1', size: 0.05, transparent: true, opacity: 0.75 })));
+
+    let model = null;
+    let doFloat = true;
+    let wireframe = false;
+
+    const loader = new GLTFLoader();
+    loader.load(
+      './astronaut-orbit.glb',
+      (gltf) => {
+        model = gltf.scene;
+        scene.add(model);
+        document.getElementById('status').textContent = 'Drag to orbit • Scroll to zoom • 74,684 tris • 8 PBR materials';
+      },
+      (xhr) => {
+        if (xhr.total) {
+          document.getElementById('status').textContent = `Loading ${Math.round((xhr.loaded / xhr.total) * 100)}%...`;
+        }
+      },
+      (err) => {
+        document.getElementById('status').textContent = 'Load failed — serve this folder via HTTP (e.g. npx serve).';
+        console.error(err);
+      }
+    );
+
+    const setCam = (x, y, z) => { camera.position.set(x, y, z); controls.target.set(0, 0.05, 0); controls.update(); };
+    document.getElementById('btnFront').onclick = () => setCam(0, 0.15, 3.6);
+    document.getElementById('btnBack').onclick = () => setCam(0, 0.15, -3.6);
+    document.getElementById('btnSide').onclick = () => setCam(3.6, 0.15, 0);
+    document.getElementById('btnFloat').onclick = () => { doFloat = !doFloat; };
+    document.getElementById('btnWire').onclick = () => {
+      wireframe = !wireframe;
+      if (!model) return;
+      model.traverse((obj) => {
+        if (obj.isMesh && obj.material) obj.material.wireframe = wireframe;
+      });
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+      if (model && doFloat) {
+        model.position.y = Math.sin(t * 0.9) * 0.08;
+        model.rotation.z = Math.sin(t * 0.45) * 0.04;
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

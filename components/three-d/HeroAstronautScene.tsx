@@ -61,24 +61,24 @@ function calibrateAstronautMaterials(scene: THREE.Object3D) {
         // Primary gold reflective helmet visor
         mat.color.set('#d9a441');
         mat.metalness = 0.96;
-        mat.roughness = 0.08;
-        mat.envMapIntensity = 2.4;
+        mat.roughness = 0.07;
+        mat.envMapIntensity = 2.2;
         if ('ior' in mat) mat.ior = 1.5;
       } else if (name.includes('blinn3SG') || name.includes('blinn12SG')) {
         // Gold/copper anodized trim & hardware
-        mat.metalness = 0.84;
-        mat.roughness = 0.26;
-        mat.envMapIntensity = 1.5;
+        mat.metalness = 0.86;
+        mat.roughness = 0.24;
+        mat.envMapIntensity = 1.35;
       } else if (name.includes('blinn2SG')) {
         // Brushed aluminum neck/wrist bearing rings
-        mat.metalness = 0.72;
-        mat.roughness = 0.34;
-        mat.envMapIntensity = 1.35;
+        mat.metalness = 0.78;
+        mat.roughness = 0.3;
+        mat.envMapIntensity = 1.25;
       } else {
-        // Matte white Beta-cloth EVA fabric, red stripes & mission patches
-        mat.metalness = 0.02;
-        mat.roughness = 0.84;
-        mat.envMapIntensity = 0.75;
+        // Matte white Beta-cloth EVA fabric with realistic shadow definition (no blown-out whites)
+        mat.metalness = 0.03;
+        mat.roughness = 0.9;
+        mat.envMapIntensity = 0.45;
       }
       mat.needsUpdate = true;
     }
@@ -355,10 +355,10 @@ function AstronautRig({ isMobile, reducedMotion, onLoadError }: AstronautRigProp
 
   return (
     <Float
-      speed={reducedMotion ? 0 : 1.05}
-      rotationIntensity={reducedMotion ? 0 : 0.07}
-      floatIntensity={reducedMotion ? 0 : 0.24}
-      floatingRange={[-0.08, 0.08]}
+      speed={reducedMotion ? 0 : 0.95}
+      rotationIntensity={reducedMotion ? 0 : 0.05}
+      floatIntensity={reducedMotion ? 0 : 0.22}
+      floatingRange={[-0.07, 0.07]}
     >
       <group ref={outerRef} position={[baseX, baseY, baseZ]} rotation={[0.04, baseRotY, -0.06]}>
         <group position={normalizedOffset} scale={normalizedScale}>
@@ -401,18 +401,18 @@ function SpaceStage({ isMobile, reducedMotion }: { isMobile: boolean; reducedMot
         </Environment>
       </CanvasErrorBoundary>
 
-      {/* Balanced ambient so Earth's night side stays dramatic while suit reads clearly */}
-      <ambientLight intensity={0.28} color="#a9beff" />
-      <hemisphereLight args={['#5cc9ff', '#160d33', 0.5]} />
+      {/* Balanced ambient so shadows carve crisp suit folds & planet night side */}
+      <ambientLight intensity={0.22} color="#9db4ff" />
+      <hemisphereLight args={['#4fb8f0', '#120a29', 0.4]} />
 
-      {/* Strong solar key light from upper-right for dramatic planet terminator & visor highlight */}
-      <directionalLight position={[9, 5.5, 6]} intensity={2.9} color="#fff7ed" />
-      {/* Gentle front-left fill so front EVA chest DCM, gloves & patches read clearly */}
-      <directionalLight position={[-3.5, 1.8, 5.5]} intensity={1.05} color="#dbeafe" />
+      {/* Natural solar key light from upper-right (prevents blown-out white suit highlights) */}
+      <directionalLight position={[9, 5.5, 6]} intensity={2.25} color="#fff4e6" />
+      {/* Subtle front-left fill so front EVA chest DCM, gloves & patches keep shadow depth */}
+      <directionalLight position={[-3.5, 1.8, 5.5]} intensity={0.62} color="#bfdbfe" />
       {/* Cool blue rim light separating suit edge from deep space */}
-      <directionalLight position={[-6, 2.5, -1.5]} intensity={2.15} color="#48C6FF" />
+      <directionalLight position={[-6, 2.5, -1.5]} intensity={1.85} color="#48C6FF" />
       {/* Subtle violet backlight */}
-      <directionalLight position={[4, -2, -4]} intensity={1.55} color="#8B5CF6" />
+      <directionalLight position={[4, -2, -4]} intensity={1.35} color="#8B5CF6" />
 
       {/* Multi-Nebulae backdrop, procedural stars, Earth, Moon & ISS */}
       <SpaceEnvironment isMobile={isMobile} reducedMotion={reducedMotion} />
@@ -471,7 +471,7 @@ export function HeroAstronautScene() {
             alpha: false,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.02,
+            toneMappingExposure: 0.96,
           }}
           onCreated={({ gl, scene }) => {
             scene.background = new THREE.Color('#050816');

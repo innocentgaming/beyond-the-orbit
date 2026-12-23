@@ -93,22 +93,22 @@ function useOptionalGLTF(url: string) {
                   }
                 });
               } else if (url === MOON_URL) {
-                // Matte lunar regolith (tones down glossy clearcoat on moon-small.glb)
+                // Matte lunar regolith with subtle bounce so crater relief reads cleanly
                 loaded.scene.traverse((child) => {
                   if ((child as THREE.Mesh).isMesh) {
                     const mat = (child as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
                     if (mat && 'roughness' in mat) {
-                      mat.roughness = 0.98;
+                      mat.roughness = 0.97;
                       mat.metalness = 0.0;
-                      mat.envMapIntensity = 0.06;
+                      mat.envMapIntensity = 0.16;
                       if ('clearcoat' in mat) mat.clearcoat = 0;
-                      if ('specularIntensity' in mat) mat.specularIntensity = 0.05;
+                      if ('specularIntensity' in mat) mat.specularIntensity = 0.04;
                       mat.needsUpdate = true;
                     }
                   }
                 });
               } else if (url === ISS_URL) {
-                // Crisp metallic truss & solar panel glint for clear visibility against Earth/space
+                // Crisp metallic truss & solar panel glint for clear secondary visibility
                 loaded.scene.traverse((child) => {
                   if ((child as THREE.Mesh).isMesh) {
                     const materials = Array.isArray((child as THREE.Mesh).material)
@@ -118,18 +118,18 @@ function useOptionalGLTF(url: string) {
                       const mat = rawMat as THREE.MeshStandardMaterial;
                       if (!mat) continue;
                       if (mat.name === 'ISSSolarPanels') {
-                        mat.metalness = 0.7;
-                        mat.roughness = 0.24;
-                        mat.envMapIntensity = 1.75;
-                        mat.color.set('#2563eb');
+                        mat.metalness = 0.72;
+                        mat.roughness = 0.22;
+                        mat.envMapIntensity = 1.95;
+                        mat.color.set('#3b82f6');
                       } else if (mat.name === 'ISSWhiteMetal') {
-                        mat.metalness = 0.28;
-                        mat.roughness = 0.38;
-                        mat.envMapIntensity = 1.65;
-                      } else if ('envMapIntensity' in mat) {
-                        mat.metalness = 0.62;
+                        mat.metalness = 0.3;
                         mat.roughness = 0.34;
-                        mat.envMapIntensity = 1.5;
+                        mat.envMapIntensity = 1.9;
+                      } else if ('envMapIntensity' in mat) {
+                        mat.metalness = 0.65;
+                        mat.roughness = 0.32;
+                        mat.envMapIntensity = 1.65;
                       }
                       mat.needsUpdate = true;
                     }
@@ -554,18 +554,18 @@ function EarthAtmosphere({ radius }: { radius: number }) {
         varying vec3 vWorldNormal;
         varying vec3 vViewDir;
         void main() {
-          // For atmosphere sphere 1.18x Earth radius, facing is 0.0 at outer edge
-          // and ~0.53 at Earth's horizon limb. Normalize so glow peaks smoothly at limb.
+          // For atmosphere sphere 1.15x Earth radius, facing is 0.0 at outer edge
+          // and ~0.49 at Earth's horizon limb. Subtle cinematic blue atmospheric glow.
           float facing = clamp(-dot(vWorldNormal, vViewDir), 0.0, 1.0);
-          float limb = clamp(facing / 0.53, 0.0, 1.0);
-          float rim = pow(limb, 2.0);
+          float limb = clamp(facing / 0.49, 0.0, 1.0);
+          float rim = pow(limb, 2.35);
           float ndl = dot(vWorldNormal, uSunDir);
-          float sunSide = smoothstep(-0.35, 0.68, ndl);
+          float sunSide = smoothstep(-0.35, 0.7, ndl);
           float terminator = smoothstep(-0.48, 0.08, ndl) * (1.0 - smoothstep(0.08, 0.52, ndl));
           vec3 col = mix(uDeepColor, uMidColor, smoothstep(-0.35, 0.18, ndl));
           col = mix(col, uColor, sunSide);
-          float alpha = rim * (0.22 + 0.88 * sunSide + 0.25 * terminator);
-          gl_FragColor = vec4(col, min(alpha, 1.0));
+          float alpha = rim * (0.14 + 0.66 * sunSide + 0.16 * terminator);
+          gl_FragColor = vec4(col, min(alpha, 0.92));
         }
       `,
     });
@@ -599,10 +599,10 @@ function EarthAtmosphere({ radius }: { radius: number }) {
         varying vec3 vWorldNormal;
         varying vec3 vViewDir;
         void main() {
-          float fresnel = pow(max(0.0, 1.0 - max(0.0, dot(vWorldNormal, vViewDir))), 3.6);
+          float fresnel = pow(max(0.0, 1.0 - max(0.0, dot(vWorldNormal, vViewDir))), 3.9);
           float sunSide = smoothstep(-0.28, 0.82, dot(vWorldNormal, uSunDir));
           vec3 col = mix(uNightRim, uColor, sunSide);
-          gl_FragColor = vec4(col, fresnel * (0.14 + 0.68 * sunSide));
+          gl_FragColor = vec4(col, fresnel * (0.1 + 0.52 * sunSide));
         }
       `,
     });
@@ -617,7 +617,7 @@ function EarthAtmosphere({ radius }: { radius: number }) {
         <sphereGeometry args={[radius * 1.015, 64, 64]} />
       </mesh>
       <mesh material={outerMat}>
-        <sphereGeometry args={[radius * 1.18, 64, 64]} />
+        <sphereGeometry args={[radius * 1.15, 64, 64]} />
       </mesh>
     </group>
   );
@@ -710,15 +710,15 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
   const isCompactDesktop = !isMobile && size.width < 1280;
 
   // Composition:
-  // - Earth: center-left behind astronaut (clearly visible continents, oceans, clouds & glow)
+  // - Earth: center-left (~10% smaller & nudged right so heading has generous breathing room)
   // - Moon: far upper-right background at a deeper Z plane (smaller, distinct depth)
   // - ISS: lower/mid-right flank of Earth so it never interferes with left-side heading
   const earthPos: [number, number, number] = isMobile
-    ? [-0.15, 0.72, -8.2]
+    ? [0.0, 0.74, -8.2]
     : isCompactDesktop
-      ? [0.15, -0.18, -7.8]
-      : [0.25, -0.15, -7.8];
-  const earthTargetRadius = isMobile ? 1.32 : isCompactDesktop ? 1.68 : 1.95;
+      ? [0.38, -0.18, -7.8]
+      : [0.52, -0.15, -7.8];
+  const earthTargetRadius = isMobile ? 1.19 : isCompactDesktop ? 1.51 : 1.76;
   const moonPos: [number, number, number] = isMobile
     ? [1.45, 2.05, -12.0]
     : isCompactDesktop
@@ -772,7 +772,7 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     box.getSize(sizeVec);
     box.getCenter(center);
     const maxAxis = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001);
-    const targetSpan = isMobile ? 0.76 : 1.18;
+    const targetSpan = isMobile ? 0.86 : 1.34;
     const scale = targetSpan / maxAxis;
     return {
       scale,
@@ -789,22 +789,22 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     const d = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
     if (earthRef.current) {
-      earthRef.current.rotation.y += d * 0.028;
+      earthRef.current.rotation.y += d * 0.022;
     }
     if (moonOrbitRef.current) {
-      moonOrbitRef.current.position.y = moonPos[1] + Math.sin(t * 0.14) * 0.08;
+      moonOrbitRef.current.position.y = moonPos[1] + Math.sin(t * 0.11) * 0.06;
     }
     if (moonSpinRef.current) {
-      moonSpinRef.current.rotation.y += d * 0.04;
+      moonSpinRef.current.rotation.y += d * 0.026;
     }
     if (issOrbitRef.current) {
       // Gentle lower-right sunlit sweep around Earth so ISS stays clear of the left heading
-      issOrbitRef.current.rotation.y = Math.sin(t * 0.12) * 0.35;
-      issOrbitRef.current.position.y = earthPos[1] + Math.sin(t * 0.16) * 0.14;
+      issOrbitRef.current.rotation.y = Math.sin(t * 0.1) * 0.32;
+      issOrbitRef.current.position.y = earthPos[1] + Math.sin(t * 0.13) * 0.12;
     }
     if (issSpinRef.current) {
-      issSpinRef.current.rotation.z = Math.sin(t * 0.32) * 0.06;
-      issSpinRef.current.rotation.x = 0.22 + Math.cos(t * 0.22) * 0.05;
+      issSpinRef.current.rotation.z = Math.sin(t * 0.28) * 0.05;
+      issSpinRef.current.rotation.x = 0.22 + Math.cos(t * 0.2) * 0.04;
     }
   });
 

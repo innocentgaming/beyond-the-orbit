@@ -1,4 +1,5 @@
 import dynamic from 'next/dynamic';
+import { AboutSection } from '@/components/about/AboutSection';
 
 const HeroAstronautScene = dynamic(
   () =>
@@ -153,18 +154,20 @@ export default function HomePage() {
             </a>
           </div>
         </div>
+        {/* Subtle Scroll Indicator */}
+        <div
+          className="pointer-events-none absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 select-none flex-col items-center gap-2 sm:flex"
+          aria-hidden="true"
+        >
+          <span className="font-mono text-[9px] uppercase tracking-[0.32em] text-slate-500">
+            Scroll
+          </span>
+          <div className="h-7 w-px bg-gradient-to-b from-orbit-blue/60 to-transparent" />
+        </div>
       </main>
 
-      {/* Subtle Scroll Indicator */}
-      <div
-        className="pointer-events-none fixed bottom-6 left-1/2 z-20 hidden -translate-x-1/2 select-none flex-col items-center gap-2 sm:flex"
-        aria-hidden="true"
-      >
-        <span className="font-mono text-[9px] uppercase tracking-[0.32em] text-slate-500">
-          Scroll
-        </span>
-        <div className="h-7 w-px bg-gradient-to-b from-orbit-blue/60 to-transparent" />
-      </div>
+      {/* Phase 2 — About Me Section */}
+      <AboutSection />
     </div>
   );
 }

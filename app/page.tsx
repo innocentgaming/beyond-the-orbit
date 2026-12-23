@@ -119,6 +119,7 @@ export default function HomePage() {
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
+              data-magnetic
               data-cursor="cta"
               data-cursor-label="ORBIT"
               className="group relative inline-flex select-none items-center justify-center gap-2 overflow-hidden rounded-full bg-gradient-to-r from-orbit-blue to-orbit-violet px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-950 shadow-[0_8px_32px_rgba(72,198,255,0.28),inset_0_1px_0_rgba(255,255,255,0.45)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_40px_rgba(139,92,246,0.45),inset_0_1px_0_rgba(255,255,255,0.6)] active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050816]"
@@ -137,6 +138,7 @@ export default function HomePage() {
               target="_blank"
               rel="noopener noreferrer"
               draggable={false}
+              data-magnetic
               data-cursor="cta"
               data-cursor-label="WORK"
               className="group inline-flex select-none items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.045] px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-orbit-blue/55 hover:bg-orbit-blue/10 active:translate-y-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#050816]"

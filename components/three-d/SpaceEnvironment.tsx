@@ -9,7 +9,10 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-const EARTH_URL = '/assets/models/earth-clouds.glb';
+const EARTH_URL_DESKTOP = '/assets/models/earth-clouds-2k.glb';
+const EARTH_URL_MOBILE = '/assets/models/earth-clouds-1k.glb';
+const NIGHT_TEX_DESKTOP = '/assets/textures/earth-night-2k.webp';
+const NIGHT_TEX_MOBILE = '/assets/textures/earth-night-1k.webp';
 const MOON_URL = '/assets/models/moon.glb';
 const ISS_URL = '/assets/models/iss.glb';
 const BASIS_PATH = '/basis/';
@@ -67,7 +70,7 @@ function useOptionalGLTF(
       (loaded) => {
         if (disposed) return;
 
-        if (url === EARTH_URL) {
+        if (url === EARTH_URL_DESKTOP || url === EARTH_URL_MOBILE) {
           loaded.scene.traverse((child) => {
             if ((child as THREE.Mesh).isMesh) {
               const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
@@ -273,16 +276,46 @@ function HorizonSun() {
 }
 
 /**
- * Separate slow-drifting cloud layer + night-side warm city light specks.
+ * Separate slow-drifting cloud layer + real NASA Black Marble night-lights layer
+ * blended cleanly by sun direction.
  */
 function EarthCloudAndNightLayer({
   radius,
+  isMobile,
   reducedMotion,
 }: {
   radius: number;
+  isMobile: boolean;
   reducedMotion: boolean;
 }) {
   const cloudRef = useRef<THREE.Mesh>(null);
+  const nightRef = useRef<THREE.Mesh>(null);
+  const [nightTex, setNightTex] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    let disposed = false;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      isMobile ? NIGHT_TEX_MOBILE : NIGHT_TEX_DESKTOP,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        setNightTex(tex);
+      },
+      undefined,
+      () => {
+        // Leave night layer unlit if texture fails
+      }
+    );
+    return () => {
+      disposed = true;
+    };
+  }, [isMobile]);
+
   const cloudMat = useMemo(() => {
     return new THREE.ShaderMaterial({
       transparent: true,
@@ -324,37 +357,79 @@ function EarthCloudAndNightLayer({
           vec3 p = vLocalPos * 4.4 + vec3(uTime * 0.018, 0.0, 0.0);
           float wisp = noise(p) * 0.58 + noise(p * 2.2) * 0.42;
           float cloud = smoothstep(0.47, 0.8, wisp);
-          float ndl = dot(vWorldNormal, uSunDir);
-          float dayMask = smoothstep(-0.2, 0.5, ndl);
-          float nightMask = smoothstep(0.15, -0.35, ndl);
-
-          // Delicate warm city-light specks on night hemisphere
-          float cityCell = step(0.92, hash(floor(vLocalPos * 38.0)));
-          vec3 nightLights = vec3(1.0, 0.68, 0.34) * cityCell * nightMask * 0.42;
-
-          vec3 col = mix(vec3(0.4, 0.62, 0.92), vec3(0.98, 0.99, 1.0), dayMask) * cloud * (0.06 + 0.34 * dayMask) + nightLights;
-          float alpha = max(cloud * (0.06 + 0.34 * dayMask), cityCell * nightMask * 0.35);
+          float dayMask = smoothstep(-0.2, 0.5, dot(vWorldNormal, uSunDir));
+          vec3 col = mix(vec3(0.4, 0.62, 0.92), vec3(0.98, 0.99, 1.0), dayMask);
+          float alpha = cloud * (0.05 + 0.34 * dayMask);
           gl_FragColor = vec4(col, alpha);
         }
       `,
     });
   }, []);
 
-  const disposables = useMemo(() => [cloudMat], [cloudMat]);
+  const nightMat = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uMap: { value: null as THREE.Texture | null },
+        uHasMap: { value: 0 },
+        uSunDir: { value: SUN_DIRECTION.clone() },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        void main() {
+          vUv = uv;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform float uHasMap;
+        uniform vec3 uSunDir;
+        varying vec2 vUv;
+        varying vec3 vWorldNormal;
+        void main() {
+          if (uHasMap < 0.5) discard;
+          float ndl = dot(vWorldNormal, uSunDir);
+          float nightMask = smoothstep(0.14, -0.32, ndl);
+          vec3 tex = texture2D(uMap, vUv).rgb;
+          vec3 warm = tex * vec3(1.18, 0.92, 0.64) * 1.15;
+          gl_FragColor = vec4(warm, nightMask * 0.95);
+        }
+      `,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (nightTex) {
+      nightMat.uniforms.uMap.value = nightTex;
+      nightMat.uniforms.uHasMap.value = 1;
+    }
+  }, [nightTex, nightMat]);
+
+  const disposables = useMemo(() => [cloudMat, nightMat], [cloudMat, nightMat]);
   useSafeDispose(disposables);
 
   useFrame((state, delta) => {
     if (reducedMotion) return;
+    const d = Math.min(delta, 0.05);
     cloudMat.uniforms.uTime.value = state.clock.getElapsedTime();
-    if (cloudRef.current) {
-      cloudRef.current.rotation.y += Math.min(delta, 0.05) * 0.032;
-    }
+    if (cloudRef.current) cloudRef.current.rotation.y += d * 0.032;
+    if (nightRef.current) nightRef.current.rotation.y += d * 0.014;
   });
 
   return (
-    <mesh ref={cloudRef} material={cloudMat}>
-      <sphereGeometry args={[radius * 1.007, 48, 48]} />
-    </mesh>
+    <group>
+      <mesh ref={nightRef} rotation={[0.16, -0.8, 0.34]} material={nightMat}>
+        <sphereGeometry args={[radius * 1.003, 48, 48]} />
+      </mesh>
+      <mesh ref={cloudRef} material={cloudMat}>
+        <sphereGeometry args={[radius * 1.007, 48, 48]} />
+      </mesh>
+    </group>
   );
 }
 
@@ -512,7 +587,10 @@ export function SpaceEnvironment({
     [onAssetProgress]
   );
 
-  const earthGltf = useOptionalGLTF(EARTH_URL, earthCb);
+  const earthGltf = useOptionalGLTF(
+    isMobile ? EARTH_URL_MOBILE : EARTH_URL_DESKTOP,
+    earthCb
+  );
   const moonGltf = useOptionalGLTF(MOON_URL, moonCb);
   const issGltf = useOptionalGLTF(ISS_URL);
 
@@ -604,7 +682,7 @@ export function SpaceEnvironment({
               <primitive object={earthGltf.scene} />
             </group>
           </group>
-          <EarthCloudAndNightLayer radius={earthRadius} reducedMotion={reducedMotion} />
+          <EarthCloudAndNightLayer radius={earthRadius} isMobile={isMobile} reducedMotion={reducedMotion} />
           <EarthAtmosphereRim radius={earthRadius} />
         </group>
       )}

@@ -47,3 +47,10 @@ npm run deploy:prod   # Production deployment
 ```
 
 `vercel.json` sets immutable cache headers and proper `model/gltf-binary` / `application/wasm` MIME types for the 3D models and decoders.
+
+## Asset Credits
+- `nasa-emu.glb` — NASA `NASA-3D-Resources` (public domain)
+- `earth-night-2k.webp` / `earth-night-1k.webp` — NASA Earth Observatory / Black Marble imagery (via Three.js `examples/textures/planets/earth_lights_2048.png`)
+- `public/draco/gltf/` — Google Draco decoder (Apache-2.0)
+- `public/basis/` — Basis Universal transcoder (Apache-2.0)
+

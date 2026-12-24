@@ -21,6 +21,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { SpaceEnvironment } from './SpaceEnvironment';
 
 const MODEL_URL = '/assets/models/nasa-emu.glb';
+const FABRIC_NORMAL_URL = '/assets/textures/eva-fabric-normal.png';
 const BASIS_PATH = '/basis/';
 const DRACO_PATH = '/draco/gltf/';
 
@@ -81,7 +82,11 @@ function createIndianFlagTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-function calibrateAstronautMaterials(scene: THREE.Object3D, flagTex: THREE.CanvasTexture | null) {
+function calibrateAstronautMaterials(
+  scene: THREE.Object3D,
+  flagTex: THREE.CanvasTexture | null,
+  fabricNormal: THREE.Texture | null
+) {
   scene.traverse((child) => {
     if (!(child as THREE.Mesh).isMesh) return;
     const mesh = child as THREE.Mesh;
@@ -122,6 +127,10 @@ function calibrateAstronautMaterials(scene: THREE.Object3D, flagTex: THREE.Canva
         if (flagTex && name.includes('lambert8SG')) {
           mat.map = flagTex;
           mat.color.set('#ffffff');
+        } else if (fabricNormal && !name.includes('lambert7SG') && !name.includes('lambert9SG')) {
+          // Subtle woven Beta-cloth normal map across solid suit fabric UVs
+          mat.normalMap = fabricNormal;
+          mat.normalScale.set(0.18, 0.18);
         }
       }
       mat.needsUpdate = true;
@@ -213,6 +222,16 @@ function AstronautRig({
   useEffect(() => {
     let disposed = false;
     const flagTex = createIndianFlagTexture();
+    const fabricNormal = new THREE.TextureLoader().load(FABRIC_NORMAL_URL, (tex) => {
+      if (disposed) {
+        tex.dispose();
+        return;
+      }
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      tex.needsUpdate = true;
+    });
 
     const ktx2Loader = new KTX2Loader();
     ktx2Loader.setTranscoderPath(BASIS_PATH);
@@ -231,9 +250,10 @@ function AstronautRig({
       (loaded) => {
         if (disposed) {
           flagTex?.dispose();
+          fabricNormal.dispose();
           return;
         }
-        calibrateAstronautMaterials(loaded.scene, flagTex);
+        calibrateAstronautMaterials(loaded.scene, flagTex, fabricNormal);
         setGltf(loaded);
         onProgress(100);
         ktx2Loader.dispose();
@@ -247,6 +267,7 @@ function AstronautRig({
       (err) => {
         if (disposed) return;
         flagTex?.dispose();
+        fabricNormal.dispose();
         console.error(`[HeroAstronautScene] Failed to load ${MODEL_URL}:`, err);
         onLoadError('Interactive 3D view could not be loaded on this device.');
         onProgress(100);

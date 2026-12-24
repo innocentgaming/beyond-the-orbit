@@ -54,20 +54,20 @@ export function SaffronOrbitLine() {
   return (
     <nav
       aria-label="Chapter progress navigation"
-      className="fixed right-4 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-3 xl:flex"
+      className="fixed right-7 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-4 xl:flex"
     >
-      {/* Traveling saffron orbit line */}
-      <div className="relative flex flex-col items-center gap-2.5">
+      {/* Traveling saffron orbit line — centered strictly on the dots */}
+      <div className="relative flex flex-col items-center gap-3 py-1">
         <div
           aria-hidden="true"
-          className="absolute bottom-2 top-2 w-px bg-white/[0.12]"
+          className="absolute bottom-2.5 left-1/2 top-2.5 w-px -translate-x-1/2 bg-white/[0.14]"
         />
         <div
           aria-hidden="true"
-          className="absolute top-2 w-[2px] origin-top rounded-full bg-[#FF9F45] shadow-[0_0_10px_#FF9F45]"
+          className="absolute left-1/2 top-2.5 w-[2px] -translate-x-1/2 origin-top rounded-full bg-[#FF9F45] shadow-[0_0_10px_#FF9F45]"
           style={{
-            height: 'calc(100% - 1rem)',
-            transform: `scaleY(${progress})`,
+            height: 'calc(100% - 1.25rem)',
+            transform: `translateX(-50%) scaleY(${progress})`,
           }}
         />
         {CHAPTERS.map((ch) => {
@@ -85,7 +85,7 @@ export function SaffronOrbitLine() {
                 className={`h-2 w-2 rounded-full border transition-all duration-300 ${
                   isActive
                     ? 'scale-125 border-[#FF9F45] bg-[#FF9F45] shadow-[0_0_10px_#FF9F45]'
-                    : 'border-slate-500 bg-[#03040A] group-hover:border-[#FF9F45]'
+                    : 'border-slate-400 bg-[#03040A] group-hover:border-[#FF9F45]'
                 }`}
               />
             </a>

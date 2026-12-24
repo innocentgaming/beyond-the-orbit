@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ProjectItem } from '@/data/projects';
 import { ProjectVisual } from './ProjectVisual';
 
@@ -17,11 +17,20 @@ export function ProjectCaseStudyModal({
   onSelectProject,
   allProjects,
 }: ProjectCaseStudyModalProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!project) return;
 
     const prevOverflow = document.body.style.overflow;
+    const prevFocus = document.activeElement as HTMLElement | null;
     document.body.style.overflow = 'hidden';
+
+    // Focus dialog container for screen readers & keyboard users
+    const firstBtn = dialogRef.current?.querySelector<HTMLElement>(
+      'button, a[href], [tabindex]:not([tabindex="-1"])'
+    );
+    firstBtn?.focus();
 
     const currentIndex = allProjects.findIndex((p) => p.id === project.id);
 
@@ -34,6 +43,21 @@ export function ProjectCaseStudyModal({
         onSelectProject(
           allProjects[(currentIndex - 1 + allProjects.length) % allProjects.length]
         );
+      } else if (e.key === 'Tab' && dialogRef.current) {
+        // Focus trap inside modal
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -41,6 +65,7 @@ export function ProjectCaseStudyModal({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      prevFocus?.focus?.();
     };
   }, [project, onClose, onSelectProject, allProjects]);
 
@@ -60,6 +85,7 @@ export function ProjectCaseStudyModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/[0.12] bg-[#080e24] shadow-[0_32px_100px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -164,7 +190,7 @@ export function ProjectCaseStudyModal({
                 data-cursor-label="LIVE DEMO"
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-orbit-blue to-orbit-violet px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-950 shadow-[0_8px_28px_rgba(72,198,255,0.24)] transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue"
               >
-                <span>Live Demo</span>
+                <span>Try It</span>
                 <span aria-hidden="true">↗</span>
               </a>
 
@@ -187,6 +213,11 @@ export function ProjectCaseStudyModal({
                 </span>
               )}
             </div>
+            {project.liveUrl.includes('onrender.com') && (
+              <p className="mt-3 font-mono text-[10px] text-[#FF9F45]/90">
+                Note: Render free-tier demos may take a minute to wake up.
+              </p>
+            )}
           </div>
 
           {/* 07. Prev / Next Project Navigation */}

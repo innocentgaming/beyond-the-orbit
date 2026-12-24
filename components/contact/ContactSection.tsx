@@ -7,11 +7,12 @@ const GITHUB_URL = 'https://github.com/innocentgaming';
 const LINKEDIN_URL = 'https://www.linkedin.com/in/aditya-yadav-cse17/';
 const RESUME_URL = '/assets/Aditya-Yadav-Resume.pdf';
 
-type FormStatus = 'idle' | 'sending' | 'success' | 'error';
+type FormStatus = 'idle' | 'sending' | 'prepared' | 'sent' | 'error';
 
 export function ContactSection() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState<FormStatus>('idle');
@@ -37,71 +38,70 @@ export function ContactSection() {
 
   const triggerSignalPulse = () => {
     setPulseActive(false);
-    window.requestAnimationFrame(() => {
-      setPulseActive(true);
-    });
+    window.requestAnimationFrame(() => setPulseActive(true));
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
-    const trimmedMessage = message.trim();
+    const tName = name.trim();
+    const tEmail = email.trim();
+    const tSubject = subject.trim();
+    const tMessage = message.trim();
 
-    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+    if (!tName || !tEmail || !tSubject || !tMessage) {
       setStatus('error');
-      setFeedback('Please fill in your name, email, and message before transmitting.');
+      setFeedback('Please fill in your name, email, subject, and message.');
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(tEmail)) {
       setStatus('error');
       setFeedback('Please enter a valid email address.');
       return;
     }
 
-    setStatus('sending');
-    setFeedback('');
     triggerSignalPulse();
-
     const endpoint = process.env.NEXT_PUBLIC_CONTACT_ENDPOINT;
+
     if (endpoint) {
+      setStatus('sending');
+      setFeedback('');
       try {
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({
-            name: trimmedName,
-            email: trimmedEmail,
-            message: trimmedMessage,
+            name: tName,
+            email: tEmail,
+            subject: tSubject,
+            message: tMessage,
           }),
         });
         if (!res.ok) throw new Error('Delivery failed');
-        setStatus('success');
-        setFeedback('Signal delivered. Thank you for reaching out.');
+        setStatus('sent');
+        setFeedback('Message delivered. Thank you for reaching out.');
         setName('');
         setEmail('');
+        setSubject('');
         setMessage('');
       } catch {
         setStatus('error');
-        setFeedback('Could not deliver via endpoint. Please use the email address directly.');
+        setFeedback('Could not deliver via form endpoint. Please email directly.');
       }
       return;
     }
 
-    // Fallback: open pre-filled email draft via the visitor's email client
-    const subject = encodeURIComponent(
-      `Signal from ${trimmedName} — Beyond the Orbit`
+    const encSubject = encodeURIComponent(tSubject);
+    const encBody = encodeURIComponent(
+      `Name: ${tName}\nEmail: ${tEmail}\n\n${tMessage}`
     );
-    const body = encodeURIComponent(
-      `Name: ${trimmedName}\nEmail: ${trimmedEmail}\n\n${trimmedMessage}`
-    );
-    window.location.href = `mailto:${EMAIL}?subject=${subject}&body=${body}`;
-    setStatus('success');
-    setFeedback('Signal prepared — opening your email client to send.');
+    window.location.href = `mailto:${EMAIL}?subject=${encSubject}&body=${encBody}`;
+    setStatus('prepared');
+    setFeedback('Email draft opened in your mail client — click send there to deliver.');
   };
 
   const ringCircumference = 2 * Math.PI * 300;
+  const year = new Date().getFullYear();
 
   return (
     <section
@@ -128,7 +128,6 @@ export function ContactSection() {
             </filter>
           </defs>
 
-          {/* Outer faint orbital guide */}
           <circle
             cx="340"
             cy="340"
@@ -138,7 +137,6 @@ export function ContactSection() {
             strokeWidth="1.2"
           />
 
-          {/* Signal pulse arc that travels around and closes the circle on send */}
           <circle
             cx="340"
             cy="340"
@@ -157,22 +155,20 @@ export function ContactSection() {
             }}
           />
 
-          {/* Inner cool blue station orbit */}
           <circle
             cx="340"
             cy="340"
             r="225"
             fill="none"
-            stroke="rgba(127,180,255,0.1)"
+            stroke="rgba(72,198,255,0.1)"
             strokeDasharray="4 10"
           />
 
-          {/* Minimal orbital station silhouette */}
           <g transform="translate(340 42) rotate(-8)" opacity="0.72">
             <rect x="-46" y="-2" width="92" height="4" rx="2" fill="#F4F1EA" fillOpacity="0.65" />
-            <rect x="-12" y="-7" width="24" height="14" rx="3" fill="#080B16" stroke="#7FB4FF" strokeWidth="1.2" />
-            <rect x="-42" y="-14" width="12" height="28" rx="1" fill="#7FB4FF" fillOpacity="0.28" stroke="#7FB4FF" strokeWidth="0.9" />
-            <rect x="30" y="-14" width="12" height="28" rx="1" fill="#7FB4FF" fillOpacity="0.28" stroke="#7FB4FF" strokeWidth="0.9" />
+            <rect x="-12" y="-7" width="24" height="14" rx="3" fill="#080B16" stroke="#48C6FF" strokeWidth="1.2" />
+            <rect x="-42" y="-14" width="12" height="28" rx="1" fill="#48C6FF" fillOpacity="0.28" stroke="#48C6FF" strokeWidth="0.9" />
+            <rect x="30" y="-14" width="12" height="28" rx="1" fill="#48C6FF" fillOpacity="0.28" stroke="#48C6FF" strokeWidth="0.9" />
             <circle cx="0" cy="0" r="2.5" fill="#FF9F45" />
           </g>
         </svg>
@@ -188,10 +184,11 @@ export function ContactSection() {
             id="contact-heading"
             className="mt-3 font-display text-3xl font-extrabold tracking-[-0.03em] text-[#F4F1EA] sm:text-5xl lg:text-6xl"
           >
-            SEND A <span className="text-[#FF9F45]">SIGNAL.</span>
+            THE NEXT MISSION{' '}
+            <span className="block text-[#FF9F45]">COULD BE OURS.</span>
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[#F4F1EA]/80 sm:text-[15px]">
-            &ldquo;The next mission could be ours. Send a signal.&rdquo;
+            Send a signal — open to software development internships, collaborations, and conversations.
           </p>
         </div>
 
@@ -200,7 +197,7 @@ export function ContactSection() {
           {/* Direct Channels */}
           <div className="flex flex-col justify-between rounded-3xl border border-white/[0.1] bg-[#060812]/90 p-7 sm:p-8">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#7FB4FF]">
+              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-[#48C6FF]">
                 / Direct Transmission
               </p>
 
@@ -229,10 +226,10 @@ export function ContactSection() {
                   rel="noopener noreferrer"
                   data-cursor="cta"
                   data-cursor-label="GITHUB"
-                  className="flex items-center justify-between rounded-xl border border-white/[0.08] px-4 py-3 text-slate-200 transition hover:border-[#7FB4FF]/50 hover:text-[#F4F1EA]"
+                  className="flex items-center justify-between rounded-xl border border-white/[0.08] px-4 py-3 text-slate-200 transition hover:border-[#48C6FF]/50 hover:text-[#F4F1EA]"
                 >
                   <span>GitHub</span>
-                  <span className="text-[#7FB4FF]">github.com/innocentgaming ↗</span>
+                  <span className="text-[#48C6FF]">github.com/innocentgaming ↗</span>
                 </a>
                 <a
                   href={LINKEDIN_URL}
@@ -240,10 +237,10 @@ export function ContactSection() {
                   rel="noopener noreferrer"
                   data-cursor="cta"
                   data-cursor-label="OPEN"
-                  className="flex items-center justify-between rounded-xl border border-white/[0.08] px-4 py-3 text-slate-200 transition hover:border-[#7FB4FF]/50 hover:text-[#F4F1EA]"
+                  className="flex items-center justify-between rounded-xl border border-white/[0.08] px-4 py-3 text-slate-200 transition hover:border-[#48C6FF]/50 hover:text-[#F4F1EA]"
                 >
                   <span>LinkedIn</span>
-                  <span className="text-[#7FB4FF]">/in/aditya-yadav-cse17 ↗</span>
+                  <span className="text-[#48C6FF]">/in/aditya-yadav-cse17 ↗</span>
                 </a>
                 <a
                   href={RESUME_URL}
@@ -274,46 +271,66 @@ export function ContactSection() {
             </p>
 
             <div className="mt-5 space-y-4">
-              <div>
-                <label
-                  htmlFor="contact-name"
-                  className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400"
-                >
-                  Name
-                </label>
-                <input
-                  id="contact-name"
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name"
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-600 focus:border-[#FF9F45] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="contact-name"
+                    className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-300"
+                  >
+                    Name
+                  </label>
+                  <input
+                    id="contact-name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    className="mt-1.5 w-full rounded-xl border border-white/[0.12] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#FF9F45] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="contact-email"
+                    className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-300"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="contact-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1.5 w-full rounded-xl border border-white/[0.12] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#FF9F45] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
                 <label
-                  htmlFor="contact-email"
-                  className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400"
+                  htmlFor="contact-subject"
+                  className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-300"
                 >
-                  Email
+                  Subject
                 </label>
                 <input
-                  id="contact-email"
-                  type="email"
+                  id="contact-subject"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="mt-1.5 w-full rounded-xl border border-white/[0.1] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-600 focus:border-[#FF9F45] focus:outline-none"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Internship, project collaboration, or hello"
+                  className="mt-1.5 w-full rounded-xl border border-white/[0.12] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#FF9F45] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contact-message"
-                  className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400"
+                  className="block font-mono text-[10px] uppercase tracking-[0.2em] text-slate-300"
                 >
                   Message
                 </label>
@@ -324,7 +341,7 @@ export function ContactSection() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Tell me about the project, role, or idea..."
-                  className="mt-1.5 w-full resize-none rounded-xl border border-white/[0.1] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-600 focus:border-[#FF9F45] focus:outline-none"
+                  className="mt-1.5 w-full resize-none rounded-xl border border-white/[0.12] bg-[#03040A] px-4 py-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#FF9F45] focus:outline-none"
                 />
               </div>
             </div>
@@ -346,7 +363,7 @@ export function ContactSection() {
                 role="status"
                 aria-live="polite"
                 className={`mt-3 text-center font-mono text-[10px] ${
-                  status === 'error' ? 'text-rose-400' : 'text-[#7FB4FF]'
+                  status === 'error' ? 'text-rose-400' : 'text-[#48C6FF]'
                 }`}
               >
                 {feedback}
@@ -355,12 +372,34 @@ export function ContactSection() {
           </form>
         </div>
 
-        {/* Minimal Footer */}
-        <footer className="mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-8 font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400">
-          <span>ADITYA YADAV · BEYOND THE ORBIT</span>
-          <a href="#hero" className="text-slate-400 transition hover:text-[#FF9F45]">
-            Back to Orbit ↑
-          </a>
+        {/* Footer */}
+        <footer className="mt-20 flex flex-col items-center justify-between gap-4 border-t border-white/[0.08] pt-8 text-center font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400 sm:flex-row sm:text-left">
+          <div>
+            <p className="text-[#F4F1EA]">ADITYA — BEYOND THE ORBIT.</p>
+            <p className="mt-1 text-[#FF9F45]">Go beyond. Build the future.</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#48C6FF]"
+            >
+              GitHub
+            </a>
+            <a
+              href={LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#48C6FF]"
+            >
+              LinkedIn
+            </a>
+            <span>© {year}</span>
+            <a href="#hero" className="text-[#F4F1EA] transition hover:text-[#FF9F45]">
+              Back to Orbit ↑
+            </a>
+          </div>
         </footer>
       </div>
     </section>

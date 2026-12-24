@@ -5,6 +5,8 @@ import { ProjectsUniverse } from '@/components/projects/ProjectsUniverse';
 import { AchievementsTimeline } from '@/components/achievements/AchievementsTimeline';
 import { ContactSection } from '@/components/contact/ContactSection';
 import { SaffronOrbitLine } from '@/components/ui/SaffronOrbitLine';
+import { ProjectIndexButton } from '@/components/projects/ProjectIndexOverlay';
+import { AskUniverse } from '@/components/ui/AskUniverse';
 
 export default function HomePage() {
   return (
@@ -14,7 +16,8 @@ export default function HomePage() {
         <HeroExperience />
       </div>
 
-      {/* Light atmospheric readability scrim — keeps left nebula & stars clearly visible */}
+      {/* Subtle atmospheric readability scrim — keeps left nebula & stars clearly visible */}
+      <div id="portfolio-shell" className="relative z-10">
       <div
         className="pointer-events-none fixed inset-0 z-10 bg-[linear-gradient(90deg,rgba(5,8,22,0.58)_0%,rgba(5,8,22,0.28)_34%,rgba(5,8,22,0)_58%)] max-lg:bg-[linear-gradient(0deg,rgba(5,8,22,0.72)_0%,rgba(5,8,22,0.26)_42%,rgba(5,8,22,0)_72%)]"
         aria-hidden="true"
@@ -36,6 +39,7 @@ export default function HomePage() {
             aria-label="Primary navigation"
             className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.18em] text-slate-300 sm:gap-7"
           >
+            <ProjectIndexButton />
             <a
               href="https://github.com/innocentgaming"
               target="_blank"
@@ -159,11 +163,15 @@ export default function HomePage() {
       {/* Signature scroll-driven saffron orbit line & chapter progress */}
       <SaffronOrbitLine />
 
+      {/* Local keyword navigator ("Ask my universe") */}
+      <AskUniverse />
+
       {/* Phase 5 — Achievements & Experience Comet-Trail Timeline */}
       <AchievementsTimeline />
 
       {/* Phase 6 — Contact Signal Section */}
       <ContactSection />
+      </div>
     </div>
   );
 }

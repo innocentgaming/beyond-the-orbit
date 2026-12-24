@@ -149,7 +149,7 @@ export function AchievementsTimeline() {
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.22em]">
-                    <span className={isLit ? 'text-[#FF9F45]' : 'text-slate-500'}>
+                    <span className={isLit ? 'text-[#FF9F45]' : 'text-slate-400'}>
                       {item.index} · {item.kind}
                     </span>
                     {item.dateLabel && (
@@ -188,7 +188,7 @@ export function AchievementsTimeline() {
 
         {/* Transition cue to Contact */}
         <div className="mt-20 border-t border-white/[0.06] pt-12 text-center">
-          <div className="inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
+          <div className="inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-400">
             <div className="h-8 w-px bg-gradient-to-b from-[#FF9F45]/70 to-transparent" />
             <span>06 / Contact Signal</span>
           </div>

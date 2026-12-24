@@ -313,9 +313,8 @@ export function OrbitCursor() {
           />
           <defs>
             <linearGradient id="orbitCursorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#48C6FF" />
-              <stop offset="55%" stopColor="#38BDF8" />
-              <stop offset="100%" stopColor="#8B5CF6" />
+              <stop offset="0%" stopColor="#FF9F45" />
+              <stop offset="100%" stopColor="#7FB4FF" />
             </linearGradient>
           </defs>
         </svg>

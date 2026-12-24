@@ -1,4 +1,4 @@
-import dynamic from 'next/dynamic';
+import { HeroExperience } from '@/components/hero/HeroExperience';
 import { AboutSection } from '@/components/about/AboutSection';
 import { SkillsConstellation } from '@/components/skills/SkillsConstellation';
 import { ProjectsUniverse } from '@/components/projects/ProjectsUniverse';
@@ -6,32 +6,12 @@ import { AchievementsTimeline } from '@/components/achievements/AchievementsTime
 import { ContactSection } from '@/components/contact/ContactSection';
 import { SaffronOrbitLine } from '@/components/ui/SaffronOrbitLine';
 
-const HeroAstronautScene = dynamic(
-  () =>
-    import('@/components/three-d/HeroAstronautScene').then(
-      (mod) => mod.HeroAstronautScene
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#050816]">
-        <div className="flex select-none flex-col items-center gap-3 rounded-2xl border border-white/10 bg-orbit-navy/75 px-6 py-4 backdrop-blur-md">
-          <div className="h-7 w-7 animate-spin rounded-full border-[1.5px] border-orbit-blue/20 border-t-orbit-blue" />
-          <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-slate-300">
-            Entering Orbit
-          </span>
-        </div>
-      </div>
-    ),
-  }
-);
-
 export default function HomePage() {
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-[#050816] text-slate-100">
-      {/* Full-Viewport Cinematic 3D Canvas */}
+      {/* Full-Viewport Cinematic 3D Hero Canvas + Intro Sequence */}
       <div className="fixed inset-0 z-0">
-        <HeroAstronautScene />
+        <HeroExperience />
       </div>
 
       {/* Light atmospheric readability scrim — keeps left nebula & stars clearly visible */}
@@ -49,7 +29,7 @@ export default function HomePage() {
           >
             <span className="h-1.5 w-1.5 rounded-full bg-orbit-blue shadow-[0_0_10px_#48C6FF]" />
             <span>ADITYA</span>
-            <span className="hidden text-slate-500 sm:inline">/ BEYOND THE ORBIT</span>
+            <span className="hidden text-slate-400 sm:inline">/ BEYOND THE ORBIT</span>
           </a>
 
           <nav
@@ -101,7 +81,7 @@ export default function HomePage() {
           </p>
 
           <h1 className="mt-3 font-display text-[2.65rem] font-extrabold leading-[0.95] tracking-[-0.035em] text-white drop-shadow-[0_4px_24px_rgba(5,8,22,0.75)] sm:text-6xl lg:text-[4.65rem]">
-            BEYOND
+            BEYOND{' '}
             <span className="block bg-gradient-to-r from-orbit-blue via-sky-200 to-orbit-violet bg-clip-text text-transparent">
               THE ORBIT
             </span>
@@ -109,9 +89,9 @@ export default function HomePage() {
 
           <p className="mt-6 text-[13px] font-medium tracking-[0.04em] text-slate-200 sm:text-[15px]">
             Computer Engineering Student
-            <span className="mx-2 text-slate-500">|</span>
+            <span className="mx-2 text-slate-400">|</span>
             Developer
-            <span className="mx-2 text-slate-500">|</span>
+            <span className="mx-2 text-slate-400">|</span>
             Problem Solver
           </p>
 
@@ -160,7 +140,7 @@ export default function HomePage() {
           className="pointer-events-none absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 select-none flex-col items-center gap-2 sm:flex"
           aria-hidden="true"
         >
-          <span className="font-mono text-[9px] uppercase tracking-[0.32em] text-slate-500">
+          <span className="font-mono text-[9px] uppercase tracking-[0.32em] text-slate-400">
             Scroll
           </span>
           <div className="h-7 w-px bg-gradient-to-b from-orbit-blue/60 to-transparent" />

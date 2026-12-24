@@ -565,7 +565,7 @@ export function ProjectsUniverse() {
           <p className="mt-3 font-display text-2xl font-bold tracking-[-0.025em] text-[#F4F1EA] sm:text-3xl">
             Every project is a new challenge.
           </p>
-          <div className="mt-8 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
+          <div className="mt-8 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-400">
             <div className="h-8 w-px bg-gradient-to-b from-[#FF9F45]/70 to-transparent" />
             <span>05 / Achievements &amp; Experience</span>
           </div>

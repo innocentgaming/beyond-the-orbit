@@ -14,11 +14,13 @@ module.exports = {
       },
       colors: {
         orbit: {
-          bg: '#050816',
-          navy: '#0B1026',
-          blue: '#48C6FF',
+          bg: '#03040A',
+          navy: '#080B16',
+          text: '#F4F1EA',
+          saffron: '#FF9F45',
+          blue: '#7FB4FF',
           violet: '#8B5CF6',
-          border: 'rgba(148, 163, 184, 0.14)',
+          border: 'rgba(244, 241, 234, 0.12)',
         },
       },
       animation: {

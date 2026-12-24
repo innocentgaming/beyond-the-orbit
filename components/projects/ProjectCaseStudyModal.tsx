@@ -144,7 +144,7 @@ export function ProjectCaseStudyModal({
                 </span>
               ))}
             </div>
-            <p className="mt-3 font-mono text-[10px] text-slate-500">
+            <p className="mt-3 font-mono text-[10px] text-slate-400">
               {project.techSourceNote}
             </p>
           </div>
@@ -182,7 +182,7 @@ export function ProjectCaseStudyModal({
                   <span aria-hidden="true">→</span>
                 </a>
               ) : (
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">
                   GitHub link not provided
                 </span>
               )}

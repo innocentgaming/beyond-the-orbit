@@ -15,310 +15,144 @@ const ISS_URL = '/assets/models/iss.glb';
 const BASIS_PATH = '/basis/';
 const DRACO_PATH = '/draco/gltf/';
 
+// Sun rising behind Earth's upper-right horizon limb
+const SUN_POS = new THREE.Vector3(2.85, -0.32, -13.2);
+const SUN_DIRECTION = SUN_POS.clone().normalize();
+
 interface SpaceEnvironmentProps {
   isMobile: boolean;
   reducedMotion: boolean;
+  onAssetProgress?: (asset: 'earth' | 'moon', pct: number) => void;
 }
 
-const SUN_DIRECTION = new THREE.Vector3(9, 5.5, 6).normalize();
-
-/**
- * Disposes a Three.js material only on real unmount (skips React Strict Mode's
- * immediate dev-mode mount->cleanup->remount cycle so shaders never die early).
- */
 function useSafeDispose(materials: THREE.Material[]) {
   const isMountedRef = useRef(false);
-
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       queueMicrotask(() => {
         if (!isMountedRef.current) {
-          for (const mat of materials) {
-            mat.dispose();
-          }
+          for (const mat of materials) mat.dispose();
         }
       });
     };
   }, [materials]);
 }
 
-/**
- * Loads a GLTF/GLB asset only if present in /public/assets/models/.
- * Never substitutes placeholder models when a supplied asset is missing.
- */
-function useOptionalGLTF(url: string) {
+function useOptionalGLTF(
+  url: string,
+  onProgress?: (pct: number) => void
+) {
   const { gl } = useThree();
   const [gltf, setGltf] = useState<GLTF | null>(null);
 
   useEffect(() => {
     let disposed = false;
 
-    fetch(url, { method: 'HEAD' })
-      .then((res) => {
-        if (!res.ok || disposed) return;
+    const ktx2Loader = new KTX2Loader();
+    ktx2Loader.setTranscoderPath(BASIS_PATH);
+    ktx2Loader.detectSupport(gl);
 
-        const ktx2Loader = new KTX2Loader();
-        ktx2Loader.setTranscoderPath(BASIS_PATH);
-        ktx2Loader.detectSupport(gl);
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(DRACO_PATH);
 
-        const dracoLoader = new DRACOLoader();
-        dracoLoader.setDecoderPath(DRACO_PATH);
-
-        const loader = new GLTFLoader();
-        loader.setKTX2Loader(ktx2Loader);
-        loader.setDRACOLoader(dracoLoader);
-        loader.setMeshoptDecoder(MeshoptDecoder);
-
-        loader.load(
-          url,
-          (loaded) => {
-            if (!disposed) {
-              if (url === EARTH_URL) {
-                // Earth PBR calibration: remove overly metallic sheen on continents
-                // and preserve rich day/night contrast without overexposing clouds.
-                loaded.scene.traverse((child) => {
-                  if ((child as THREE.Mesh).isMesh) {
-                    const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
-                    if (mat && 'roughness' in mat) {
-                      mat.roughness = 0.82;
-                      mat.metalness = 0.04;
-                      mat.envMapIntensity = 0.12;
-                      if (mat.normalMap && mat.normalScale) {
-                        mat.normalScale.set(1.25, 1.25);
-                      }
-                      mat.needsUpdate = true;
-                    }
-                  }
-                });
-              } else if (url === MOON_URL) {
-                // Matte lunar regolith with subtle bounce so crater relief reads cleanly
-                loaded.scene.traverse((child) => {
-                  if ((child as THREE.Mesh).isMesh) {
-                    const mat = (child as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
-                    if (mat && 'roughness' in mat) {
-                      mat.roughness = 0.97;
-                      mat.metalness = 0.0;
-                      mat.envMapIntensity = 0.16;
-                      if ('clearcoat' in mat) mat.clearcoat = 0;
-                      if ('specularIntensity' in mat) mat.specularIntensity = 0.04;
-                      mat.needsUpdate = true;
-                    }
-                  }
-                });
-              } else if (url === ISS_URL) {
-                // Crisp metallic truss & solar panel glint for clear secondary visibility
-                loaded.scene.traverse((child) => {
-                  if ((child as THREE.Mesh).isMesh) {
-                    const materials = Array.isArray((child as THREE.Mesh).material)
-                      ? ((child as THREE.Mesh).material as THREE.Material[])
-                      : [(child as THREE.Mesh).material as THREE.Material];
-                    for (const rawMat of materials) {
-                      const mat = rawMat as THREE.MeshStandardMaterial;
-                      if (!mat) continue;
-                      if (mat.name === 'ISSSolarPanels') {
-                        mat.metalness = 0.72;
-                        mat.roughness = 0.22;
-                        mat.envMapIntensity = 1.95;
-                        mat.color.set('#3b82f6');
-                      } else if (mat.name === 'ISSWhiteMetal') {
-                        mat.metalness = 0.3;
-                        mat.roughness = 0.34;
-                        mat.envMapIntensity = 1.9;
-                      } else if ('envMapIntensity' in mat) {
-                        mat.metalness = 0.65;
-                        mat.roughness = 0.32;
-                        mat.envMapIntensity = 1.65;
-                      }
-                      mat.needsUpdate = true;
-                    }
-                  }
-                });
-              }
-              setGltf(loaded);
-            }
-            ktx2Loader.dispose();
-            dracoLoader.dispose();
-          },
-          undefined,
-          (err) => {
-            if (!disposed) {
-              console.warn(`[SpaceEnvironment] Could not load ${url}:`, err);
-            }
-            ktx2Loader.dispose();
-            dracoLoader.dispose();
-          }
-        );
-      })
-      .catch(() => {
-        // Optional asset not present
-      });
-
-    return () => {
-      disposed = true;
-    };
-  }, [gl, url]);
-
-  return gltf;
-}
-
-/**
- * Non-suspending texture hook so the 3D scene (stars, procedural nebula,
- * lighting, astronaut, Earth) renders immediately on Frame 1 without waiting
- * for multi-megabyte backdrop PNGs inside a Suspense boundary.
- */
-function useOptionalTexture(url: string) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
-
-  useEffect(() => {
-    let disposed = false;
-    const loader = new THREE.TextureLoader();
+    const loader = new GLTFLoader();
+    loader.setKTX2Loader(ktx2Loader);
+    loader.setDRACOLoader(dracoLoader);
+    loader.setMeshoptDecoder(MeshoptDecoder);
 
     loader.load(
       url,
-      (tex) => {
-        if (disposed) {
-          tex.dispose();
-          return;
+      (loaded) => {
+        if (disposed) return;
+
+        if (url === EARTH_URL) {
+          loaded.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mat = (child as THREE.Mesh).material as THREE.MeshStandardMaterial;
+              if (mat && 'roughness' in mat) {
+                mat.roughness = 0.84;
+                mat.metalness = 0.04;
+                mat.envMapIntensity = 0.14;
+                if (mat.normalMap && mat.normalScale) {
+                  mat.normalScale.set(1.2, 1.2);
+                }
+                mat.needsUpdate = true;
+              }
+            }
+          });
+        } else if (url === MOON_URL) {
+          loaded.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mat = (child as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+              if (mat && 'roughness' in mat) {
+                mat.roughness = 0.98;
+                mat.metalness = 0;
+                mat.envMapIntensity = 0.12;
+                if ('clearcoat' in mat) mat.clearcoat = 0;
+                mat.needsUpdate = true;
+              }
+            }
+          });
+        } else if (url === ISS_URL) {
+          loaded.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mats = Array.isArray((child as THREE.Mesh).material)
+                ? ((child as THREE.Mesh).material as THREE.Material[])
+                : [(child as THREE.Mesh).material as THREE.Material];
+              for (const raw of mats) {
+                const mat = raw as THREE.MeshStandardMaterial;
+                if (!mat) continue;
+                mat.envMapIntensity = 1.45;
+                mat.needsUpdate = true;
+              }
+            }
+          });
         }
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        setTexture(tex);
+
+        setGltf(loaded);
+        onProgress?.(100);
+        ktx2Loader.dispose();
+        dracoLoader.dispose();
       },
-      undefined,
+      (evt) => {
+        if (!disposed && evt.total > 0) {
+          onProgress?.((evt.loaded / evt.total) * 100);
+        }
+      },
       (err) => {
         if (!disposed) {
-          console.warn(`[SpaceEnvironment] Failed to load texture ${url}:`, err);
+          console.warn(`[SpaceEnvironment] Failed to load ${url}:`, err);
+          onProgress?.(100);
         }
+        ktx2Loader.dispose();
+        dracoLoader.dispose();
       }
     );
 
     return () => {
       disposed = true;
     };
-  }, [url]);
+  }, [gl, url, onProgress]);
 
-  return texture;
+  return gltf;
 }
 
 /**
- * Multi-layer deep-space galaxy & nebula environment:
- * - Vivid procedural GLSL fBm cosmic cloud field renders immediately on Frame 1
- * - galaxy-bg.jpg and nebula-background.png fade in asynchronously (no Suspense block)
+ * Faint restrained cosmic nebula (no heavy purple wash) + parallax deep backdrop.
  */
-function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const deepMatRef = useRef<THREE.ShaderMaterial>(null);
-  const galaxyTex = useOptionalTexture('/images/galaxy-bg.jpg');
-  const nebulaTex = useOptionalTexture('/assets/textures/galaxy/nebula-background.png');
-
-  const galaxyMat = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uMap: { value: null as THREE.Texture | null },
-        uHasMap: { value: 0 },
-        uTint: { value: new THREE.Color('#93c5fd') },
-        uOpacity: { value: 0.62 },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uHasMap;
-        uniform vec3 uTint;
-        uniform float uOpacity;
-        varying vec2 vUv;
-        void main() {
-          if (uHasMap < 0.5) discard;
-          vec4 tex = texture2D(uMap, vUv);
-          float dist = length((vUv - 0.5) * vec2(1.88, 2.02));
-          float vignette = smoothstep(1.0, 0.22, dist);
-          float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 col = pow(tex.rgb, vec3(0.86)) * uTint * 1.2;
-          float alpha = uOpacity * vignette * smoothstep(0.02, 0.34, luma);
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-    });
-  }, []);
-
-  const nebulaMat = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uMap: { value: null as THREE.Texture | null },
-        uHasMap: { value: 0 },
-        uTint: { value: new THREE.Color('#a855f7') },
-        uAccent: { value: new THREE.Color('#22d3ee') },
-        uOpacity: { value: 0.78 },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D uMap;
-        uniform float uHasMap;
-        uniform vec3 uTint;
-        uniform vec3 uAccent;
-        uniform float uOpacity;
-        varying vec2 vUv;
-        void main() {
-          if (uHasMap < 0.5) discard;
-          vec4 tex = texture2D(uMap, vUv);
-          float dist = length((vUv - 0.5) * vec2(1.88, 2.02));
-          float vignette = smoothstep(1.0, 0.16, dist);
-          float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          vec3 tintMix = mix(uTint, uAccent, smoothstep(0.15, 0.78, vUv.x));
-          vec3 lifted = pow(max(tex.rgb, vec3(0.0)), vec3(0.8));
-          vec3 col = lifted * mix(vec3(1.0), tintMix, 0.65) * 1.3;
-          float mask = smoothstep(0.015, 0.28, luma);
-          gl_FragColor = vec4(col, uOpacity * vignette * mask);
-        }
-      `,
-    });
-  }, []);
-
-  useEffect(() => {
-    if (galaxyTex) {
-      galaxyMat.uniforms.uMap.value = galaxyTex;
-      galaxyMat.uniforms.uHasMap.value = 1;
-    }
-  }, [galaxyTex, galaxyMat]);
-
-  useEffect(() => {
-    if (nebulaTex) {
-      nebulaMat.uniforms.uMap.value = nebulaTex;
-      nebulaMat.uniforms.uHasMap.value = 1;
-    }
-  }, [nebulaTex, nebulaMat]);
-
-  // Procedural multi-octave fBm nebula wash with vivid linear-safe colors & dark voids
-  const deepGlowMat = useMemo(() => {
+function FaintNebula({ isMobile, reducedMotion }: { isMobile: boolean; reducedMotion: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const mat = useMemo(() => {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
-        uBlue: { value: new THREE.Color('#1d4ed8') },
-        uViolet: { value: new THREE.Color('#6d28d9') },
-        uPurple: { value: new THREE.Color('#9333ea') },
-        uCyan: { value: new THREE.Color('#06b6d4') },
+        uBlue: { value: new THREE.Color('#1e3a6e') },
+        uWarm: { value: new THREE.Color('#6b3f1d') },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -330,9 +164,7 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
       fragmentShader: `
         uniform float uTime;
         uniform vec3 uBlue;
-        uniform vec3 uViolet;
-        uniform vec3 uPurple;
-        uniform vec3 uCyan;
+        uniform vec3 uWarm;
         varying vec2 vUv;
 
         float hash(vec2 p) {
@@ -342,114 +174,116 @@ function MultiNebulaeLayer({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
           vec2 i = floor(p);
           vec2 f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
-          float a = hash(i);
-          float b = hash(i + vec2(1.0, 0.0));
-          float c = hash(i + vec2(0.0, 1.0));
-          float d = hash(i + vec2(1.0, 1.0));
-          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
         }
         float fbm(vec2 p) {
           float v = 0.0;
           float amp = 0.5;
           for (int i = 0; i < 4; i++) {
             v += amp * noise(p);
-            p = p * 2.04 + vec2(1.7, 9.2);
+            p = p * 2.03 + vec2(1.4, 7.3);
             amp *= 0.5;
           }
           return v;
         }
-
         void main() {
           vec2 p = (vUv - 0.5) * 2.0;
-          vec2 q = p * 1.55 + vec2(uTime * 0.008, -uTime * 0.005);
-          float n1 = fbm(q);
-          float n2 = fbm(q * 1.7 + vec2(n1 * 1.35, -n1 * 0.9));
-
-          // Swirling nebula regions with dark cosmic voids in between
-          float bandRight = exp(-dot(p - vec2(0.36, 0.12), p - vec2(0.36, 0.12)) * 2.0);
-          float bandLeft = exp(-dot(p - vec2(-0.52, -0.14), p - vec2(-0.52, -0.14)) * 2.1);
-          float bandTop = exp(-dot(p - vec2(-0.08, 0.48), p - vec2(-0.08, 0.48)) * 2.5);
-
-          float c1 = smoothstep(0.34, 0.82, n1);
-          float c2 = smoothstep(0.36, 0.84, n2);
-          float c3 = smoothstep(0.4, 0.86, n1 * 0.6 + n2 * 0.4);
-
-          vec3 col = vec3(0.0);
-          col += uBlue * bandRight * c1 * 0.62;
-          col += uViolet * bandLeft * c2 * 0.68;
-          col += uPurple * (bandRight * 0.35 + bandLeft * 0.55) * c2 * 0.48;
-          col += uCyan * (bandTop * c3 * 0.52 + bandRight * c2 * 0.24);
-
-          float edge = smoothstep(1.38, 0.22, length(p * vec2(0.88, 1.0)));
-          gl_FragColor = vec4(col, edge * 0.95);
+          float n = fbm(p * 1.4 + vec2(uTime * 0.004, 0.0));
+          float w1 = exp(-dot(p - vec2(-0.35, 0.15), p - vec2(-0.35, 0.15)) * 2.2);
+          float w2 = exp(-dot(p - vec2(0.45, -0.25), p - vec2(0.45, -0.25)) * 2.6);
+          vec3 col = uBlue * w1 * smoothstep(0.32, 0.88, n) * 0.42
+                   + uWarm * w2 * smoothstep(0.38, 0.9, n) * 0.28;
+          float edge = smoothstep(1.3, 0.25, length(p));
+          gl_FragColor = vec4(col, edge * 0.72);
         }
       `,
     });
   }, []);
 
-  const disposables = useMemo(
-    () => [galaxyMat, nebulaMat, deepGlowMat],
-    [galaxyMat, nebulaMat, deepGlowMat]
-  );
+  const disposables = useMemo(() => [mat], [mat]);
   useSafeDispose(disposables);
 
   useFrame((state, delta) => {
-    const d = Math.min(delta, 0.05);
-    if (deepMatRef.current && !reducedMotion) {
-      deepMatRef.current.uniforms.uTime.value = state.clock.getElapsedTime();
-    }
-    if (!groupRef.current) return;
-    if (!reducedMotion && !isMobile) {
-      groupRef.current.position.x = THREE.MathUtils.lerp(
-        groupRef.current.position.x,
-        -state.pointer.x * 0.42,
-        d * 1.15
+    if (reducedMotion || !ref.current) return;
+    mat.uniforms.uTime.value = state.clock.getElapsedTime();
+    if (!isMobile) {
+      ref.current.position.x = THREE.MathUtils.lerp(
+        ref.current.position.x,
+        -state.pointer.x * 0.25,
+        Math.min(delta, 0.05) * 1.2
       );
-      groupRef.current.position.y = THREE.MathUtils.lerp(
-        groupRef.current.position.y,
-        -state.pointer.y * 0.26,
-        d * 1.15
-      );
-    }
-    if (!reducedMotion) {
-      groupRef.current.rotation.z += d * 0.0014;
     }
   });
 
-  const scale = isMobile ? 0.82 : 1;
-
   return (
-    <group ref={groupRef}>
-      {/* Procedural fBm cosmic cloud field (blue / violet / purple / cyan) */}
-      <mesh position={[0, 0, -37]}>
-        <planeGeometry args={[66 * scale, 42 * scale]} />
-        <primitive object={deepGlowMat} ref={deepMatRef} attach="material" />
-      </mesh>
-
-      {/* Distant blue/gold spiral galaxy */}
-      <mesh position={[-4.2 * scale, 2.2 * scale, -28]} rotation={[0, 0, -0.22]} material={galaxyMat}>
-        <planeGeometry args={[40 * scale, 23 * scale]} />
-      </mesh>
-
-      {/* Provided nebula-background.png — primary right/lower swirl */}
-      <mesh position={[4.8 * scale, -1.2 * scale, -22]} rotation={[0, 0, 0.14]} material={nebulaMat}>
-        <planeGeometry args={[34 * scale, 20.5 * scale]} />
-      </mesh>
-
-      {/* Provided nebula-background.png — subtle secondary upper-left wisp for balance */}
-      <mesh position={[-7.8 * scale, 3.2 * scale, -29]} rotation={[0, 0, -2.75]} material={nebulaMat}>
-        <planeGeometry args={[28 * scale, 16.9 * scale]} />
-      </mesh>
-    </group>
+    <mesh ref={ref} position={[0, 0, -34]} material={mat}>
+      <planeGeometry args={[62, 38]} />
+    </mesh>
   );
 }
 
 /**
- * Visible yet natural drifting atmospheric cloud layer above earth-clouds.glb.
+ * Rising sun behind Earth's horizon with gentle radial bloom shader.
  */
-function EarthCloudDrift({ radius, reducedMotion }: { radius: number; reducedMotion: boolean }) {
-  const meshRef = useRef<THREE.Mesh>(null);
+function HorizonSun() {
   const mat = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uCore: { value: new THREE.Color('#FFF4D6') },
+        uGlow: { value: new THREE.Color('#FF9F45') },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uCore;
+        uniform vec3 uGlow;
+        varying vec2 vUv;
+        void main() {
+          float d = length((vUv - 0.5) * 2.0);
+          float core = smoothstep(0.22, 0.0, d);
+          float halo = exp(-d * 3.4) * 0.78;
+          vec3 col = mix(uGlow, uCore, clamp(core * 1.3, 0.0, 1.0));
+          float alpha = clamp(core + halo, 0.0, 1.0) * smoothstep(1.0, 0.25, d);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+  }, []);
+
+  const disposables = useMemo(() => [mat], [mat]);
+  useSafeDispose(disposables);
+
+  return (
+    <mesh position={[SUN_POS.x, SUN_POS.y, SUN_POS.z]} material={mat}>
+      <planeGeometry args={[7.2, 7.2]} />
+    </mesh>
+  );
+}
+
+/**
+ * Separate slow-drifting cloud layer + night-side warm city light specks.
+ */
+function EarthCloudAndNightLayer({
+  radius,
+  reducedMotion,
+}: {
+  radius: number;
+  reducedMotion: boolean;
+}) {
+  const cloudRef = useRef<THREE.Mesh>(null);
+  const cloudMat = useMemo(() => {
     return new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -471,7 +305,6 @@ function EarthCloudDrift({ radius, reducedMotion }: { radius: number; reducedMot
         uniform vec3 uSunDir;
         varying vec3 vWorldNormal;
         varying vec3 vLocalPos;
-
         float hash(vec3 p) {
           return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
         }
@@ -488,13 +321,83 @@ function EarthCloudDrift({ radius, reducedMotion }: { radius: number; reducedMot
           );
         }
         void main() {
-          vec3 p = vLocalPos * 4.5 + vec3(uTime * 0.022, 0.0, uTime * 0.006);
-          float wisp = noise(p) * 0.55 + noise(p * 2.2) * 0.3 + noise(p * 4.4) * 0.15;
-          float cloud = smoothstep(0.45, 0.78, wisp);
-          float dayMask = smoothstep(-0.22, 0.52, dot(vWorldNormal, uSunDir));
-          float alpha = cloud * (0.08 + 0.92 * dayMask) * 0.42;
-          vec3 col = mix(vec3(0.45, 0.68, 0.98), vec3(0.96, 0.99, 1.0), dayMask);
+          vec3 p = vLocalPos * 4.4 + vec3(uTime * 0.018, 0.0, 0.0);
+          float wisp = noise(p) * 0.58 + noise(p * 2.2) * 0.42;
+          float cloud = smoothstep(0.47, 0.8, wisp);
+          float ndl = dot(vWorldNormal, uSunDir);
+          float dayMask = smoothstep(-0.2, 0.5, ndl);
+          float nightMask = smoothstep(0.15, -0.35, ndl);
+
+          // Delicate warm city-light specks on night hemisphere
+          float cityCell = step(0.92, hash(floor(vLocalPos * 38.0)));
+          vec3 nightLights = vec3(1.0, 0.68, 0.34) * cityCell * nightMask * 0.42;
+
+          vec3 col = mix(vec3(0.4, 0.62, 0.92), vec3(0.98, 0.99, 1.0), dayMask) * cloud * (0.06 + 0.34 * dayMask) + nightLights;
+          float alpha = max(cloud * (0.06 + 0.34 * dayMask), cityCell * nightMask * 0.35);
           gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+  }, []);
+
+  const disposables = useMemo(() => [cloudMat], [cloudMat]);
+  useSafeDispose(disposables);
+
+  useFrame((state, delta) => {
+    if (reducedMotion) return;
+    cloudMat.uniforms.uTime.value = state.clock.getElapsedTime();
+    if (cloudRef.current) {
+      cloudRef.current.rotation.y += Math.min(delta, 0.05) * 0.032;
+    }
+  });
+
+  return (
+    <mesh ref={cloudRef} material={cloudMat}>
+      <sphereGeometry args={[radius * 1.007, 48, 48]} />
+    </mesh>
+  );
+}
+
+/**
+ * Thin realistic blue atmospheric rim with subtle warm sunrise scatter.
+ */
+function EarthAtmosphereRim({ radius }: { radius: number }) {
+  const mat = useMemo(() => {
+    return new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.BackSide,
+      uniforms: {
+        uBlue: { value: new THREE.Color('#7FB4FF') },
+        uWarm: { value: new THREE.Color('#FF9F45') },
+        uSunDir: { value: SUN_DIRECTION.clone() },
+      },
+      vertexShader: `
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uBlue;
+        uniform vec3 uWarm;
+        uniform vec3 uSunDir;
+        varying vec3 vWorldNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float facing = clamp(-dot(vWorldNormal, vViewDir), 0.0, 1.0);
+          float limb = clamp(facing / 0.44, 0.0, 1.0);
+          float rim = pow(limb, 2.8);
+          float ndl = dot(vWorldNormal, uSunDir);
+          float sunSide = smoothstep(-0.2, 0.85, ndl);
+          float sunriseBand = smoothstep(0.45, 0.95, ndl);
+          vec3 col = mix(uBlue, uWarm, sunriseBand * 0.45);
+          gl_FragColor = vec4(col, rim * (0.16 + 0.78 * sunSide));
         }
       `,
     });
@@ -503,284 +406,168 @@ function EarthCloudDrift({ radius, reducedMotion }: { radius: number; reducedMot
   const disposables = useMemo(() => [mat], [mat]);
   useSafeDispose(disposables);
 
-  useFrame((state, delta) => {
-    if (reducedMotion) return;
-    mat.uniforms.uTime.value = state.clock.getElapsedTime();
-    if (meshRef.current) {
-      meshRef.current.rotation.y += Math.min(delta, 0.05) * 0.055;
-    }
-  });
-
   return (
-    <mesh ref={meshRef} material={mat}>
-      <sphereGeometry args={[radius * 1.008, 48, 48]} />
+    <mesh material={mat}>
+      <sphereGeometry args={[radius * 1.11, 64, 64]} />
     </mesh>
   );
 }
 
 /**
- * Rich dual-layer Rayleigh atmospheric glow:
- * - Outer BackSide halo blooms softly around Earth's sunlit limb and fades to 0 at edge
- * - Inner FrontSide Fresnel rim hugs the horizon with crisp blue-cyan scattering
+ * Thin saffron #FF9F45 orbital curve sweeping from Earth around the astronaut down toward About.
  */
-function EarthAtmosphere({ radius }: { radius: number }) {
-  const outerMat = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.BackSide,
-      uniforms: {
-        uColor: { value: new THREE.Color('#38bdf8') },
-        uMidColor: { value: new THREE.Color('#2563eb') },
-        uDeepColor: { value: new THREE.Color('#1d4ed8') },
-        uSunDir: { value: SUN_DIRECTION.clone() },
-      },
-      vertexShader: `
-        varying vec3 vWorldNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vWorldNormal = normalize(mat3(modelMatrix) * normal);
-          vViewDir = normalize(cameraPosition - worldPos.xyz);
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform vec3 uMidColor;
-        uniform vec3 uDeepColor;
-        uniform vec3 uSunDir;
-        varying vec3 vWorldNormal;
-        varying vec3 vViewDir;
-        void main() {
-          // For atmosphere sphere 1.15x Earth radius, facing is 0.0 at outer edge
-          // and ~0.49 at Earth's horizon limb. Subtle cinematic blue atmospheric glow.
-          float facing = clamp(-dot(vWorldNormal, vViewDir), 0.0, 1.0);
-          float limb = clamp(facing / 0.49, 0.0, 1.0);
-          float rim = pow(limb, 2.35);
-          float ndl = dot(vWorldNormal, uSunDir);
-          float sunSide = smoothstep(-0.35, 0.7, ndl);
-          float terminator = smoothstep(-0.48, 0.08, ndl) * (1.0 - smoothstep(0.08, 0.52, ndl));
-          vec3 col = mix(uDeepColor, uMidColor, smoothstep(-0.35, 0.18, ndl));
-          col = mix(col, uColor, sunSide);
-          float alpha = rim * (0.14 + 0.66 * sunSide + 0.16 * terminator);
-          gl_FragColor = vec4(col, min(alpha, 0.92));
-        }
-      `,
-    });
-  }, []);
+function HeroOrbitCurve({ isMobile }: { isMobile: boolean }) {
+  const geo = useMemo(() => {
+    const pts = isMobile
+      ? [
+          new THREE.Vector3(-1.9, -1.35, -3.5),
+          new THREE.Vector3(-0.3, 0.1, -0.6),
+          new THREE.Vector3(0.95, 1.15, 0.2),
+          new THREE.Vector3(0.25, -2.6, 0.5),
+        ]
+      : [
+          new THREE.Vector3(-3.2, -1.85, -5.2),
+          new THREE.Vector3(0.2, -0.95, -2.6),
+          new THREE.Vector3(2.85, 0.35, -0.4),
+          new THREE.Vector3(1.9, 1.32, 0.55),
+          new THREE.Vector3(0.55, -2.7, 0.8),
+        ];
+    const curve = new THREE.CatmullRomCurve3(pts);
+    return new THREE.TubeGeometry(curve, 96, isMobile ? 0.012 : 0.014, 8, false);
+  }, [isMobile]);
 
-  const innerMat = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.FrontSide,
-      uniforms: {
-        uColor: { value: new THREE.Color('#7dd3fc') },
-        uNightRim: { value: new THREE.Color('#2563eb') },
-        uSunDir: { value: SUN_DIRECTION.clone() },
-      },
-      vertexShader: `
-        varying vec3 vWorldNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vWorldNormal = normalize(mat3(modelMatrix) * normal);
-          vViewDir = normalize(cameraPosition - worldPos.xyz);
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform vec3 uNightRim;
-        uniform vec3 uSunDir;
-        varying vec3 vWorldNormal;
-        varying vec3 vViewDir;
-        void main() {
-          float fresnel = pow(max(0.0, 1.0 - max(0.0, dot(vWorldNormal, vViewDir))), 3.9);
-          float sunSide = smoothstep(-0.28, 0.82, dot(vWorldNormal, uSunDir));
-          vec3 col = mix(uNightRim, uColor, sunSide);
-          gl_FragColor = vec4(col, fresnel * (0.1 + 0.52 * sunSide));
-        }
-      `,
-    });
-  }, []);
-
-  const disposables = useMemo(() => [outerMat, innerMat], [outerMat, innerMat]);
-  useSafeDispose(disposables);
+  useEffect(() => {
+    return () => geo.dispose();
+  }, [geo]);
 
   return (
-    <group>
-      <mesh material={innerMat}>
-        <sphereGeometry args={[radius * 1.015, 64, 64]} />
-      </mesh>
-      <mesh material={outerMat}>
-        <sphereGeometry args={[radius * 1.15, 64, 64]} />
-      </mesh>
-    </group>
+    <mesh geometry={geo}>
+      <meshBasicMaterial
+        color="#FF9F45"
+        transparent
+        opacity={0.78}
+        depthWrite={false}
+      />
+    </mesh>
   );
 }
 
 /**
- * Subtle cosmic dust particles with restrained opacity and depth.
+ * Foreground parallax cosmic dust layer.
  */
-function CosmicParticles({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
-  const pointsRef = useRef<THREE.Points>(null);
-  const count = isMobile ? 160 : 420;
+function DustLayer({ isMobile, reducedMotion }: { isMobile: boolean; reducedMotion: boolean }) {
+  const ref = useRef<THREE.Points>(null);
+  const count = isMobile ? 110 : 280;
 
-  const { positions, colors } = useMemo(() => {
-    const pos = new Float32Array(count * 3);
-    const col = new Float32Array(count * 3);
-    const cBlue = new THREE.Color('#48C6FF');
-    const cViolet = new THREE.Color('#8B5CF6');
-    const cWhite = new THREE.Color('#e2e8f0');
-
+  const positions = useMemo(() => {
+    const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = 8 + Math.random() * 26;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.65;
-      pos[i * 3 + 2] = -Math.abs(r * Math.cos(phi)) * 0.9 - 2.5;
-
-      const pick = Math.random();
-      const chosen = pick < 0.28 ? cBlue : pick < 0.46 ? cViolet : cWhite;
-      col[i * 3] = chosen.r;
-      col[i * 3 + 1] = chosen.g;
-      col[i * 3 + 2] = chosen.b;
+      arr[i * 3] = (Math.random() - 0.5) * 20;
+      arr[i * 3 + 1] = (Math.random() - 0.5) * 12;
+      arr[i * 3 + 2] = -1.5 - Math.random() * 14;
     }
-
-    return { positions: pos, colors: col };
+    return arr;
   }, [count]);
 
-  useFrame((_, delta) => {
-    if (reducedMotion || !pointsRef.current) return;
-    pointsRef.current.rotation.y += Math.min(delta, 0.05) * 0.0045;
+  useFrame((state, delta) => {
+    if (reducedMotion || !ref.current) return;
+    ref.current.rotation.y += Math.min(delta, 0.05) * 0.005;
+    if (!isMobile) {
+      ref.current.position.x = THREE.MathUtils.lerp(
+        ref.current.position.x,
+        state.pointer.x * 0.16,
+        Math.min(delta, 0.05) * 1.4
+      );
+    }
   });
 
   return (
-    <points ref={pointsRef}>
+    <points ref={ref}>
       <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          count={count}
-          array={positions}
-          itemSize={3}
-        />
-        <bufferAttribute
-          attach="attributes-color"
-          count={count}
-          array={colors}
-          itemSize={3}
-        />
+        <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
       </bufferGeometry>
       <pointsMaterial
-        size={isMobile ? 0.058 : 0.078}
-        vertexColors
+        color="#F4F1EA"
+        size={isMobile ? 0.03 : 0.04}
         transparent
-        opacity={0.72}
+        opacity={0.38}
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
         sizeAttenuation
       />
     </points>
   );
 }
 
-/**
- * Refined Space Environment:
- * - Restrained multi-nebulae depth planes + crisp multi-scale procedural stars
- * - Scaled NASA Earth framed behind the astronaut with realistic sunlight & Rayleigh glow
- * - Subtle orbiting NASA Moon
- */
-export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentProps) {
-  const { size } = useThree();
-  const earthGltf = useOptionalGLTF(EARTH_URL);
-  const moonGltf = useOptionalGLTF(MOON_URL);
+export function SpaceEnvironment({
+  isMobile,
+  reducedMotion,
+  onAssetProgress,
+}: SpaceEnvironmentProps) {
+  const earthCb = useMemo(
+    () => (pct: number) => onAssetProgress?.('earth', pct),
+    [onAssetProgress]
+  );
+  const moonCb = useMemo(
+    () => (pct: number) => onAssetProgress?.('moon', pct),
+    [onAssetProgress]
+  );
+
+  const earthGltf = useOptionalGLTF(EARTH_URL, earthCb);
+  const moonGltf = useOptionalGLTF(MOON_URL, moonCb);
   const issGltf = useOptionalGLTF(ISS_URL);
 
   const earthRef = useRef<THREE.Group>(null);
-  const moonOrbitRef = useRef<THREE.Group>(null);
-  const moonSpinRef = useRef<THREE.Group>(null);
-  const issOrbitRef = useRef<THREE.Group>(null);
-  const issSpinRef = useRef<THREE.Group>(null);
+  const moonRef = useRef<THREE.Group>(null);
+  const issRef = useRef<THREE.Group>(null);
 
-  const isCompactDesktop = !isMobile && size.width < 1280;
-
-  // Composition:
-  // - Earth: center-left (~10% smaller & nudged right so heading has generous breathing room)
-  // - Moon: far upper-right background at a deeper Z plane (smaller, distinct depth)
-  // - ISS: lower/mid-right flank of Earth so it never interferes with left-side heading
+  // Earth curving across the bottom third of the viewport
   const earthPos: [number, number, number] = isMobile
-    ? [0.0, 0.74, -8.2]
-    : isCompactDesktop
-      ? [0.38, -0.18, -7.8]
-      : [0.52, -0.15, -7.8];
-  const earthTargetRadius = isMobile ? 1.19 : isCompactDesktop ? 1.51 : 1.76;
-  const moonPos: [number, number, number] = isMobile
-    ? [1.45, 2.05, -12.0]
-    : isCompactDesktop
-      ? [3.2, 1.9, -12.5]
-      : [3.65, 2.05, -12.5];
+    ? [0.0, -4.65, -8.5]
+    : [0.35, -5.2, -8.5];
+  const earthRadius = isMobile ? 4.05 : 4.85;
 
   const earthFit = useMemo(() => {
     if (!earthGltf) return null;
     const box = new THREE.Box3().setFromObject(earthGltf.scene);
-    const sizeVec = new THREE.Vector3();
+    const size = new THREE.Vector3();
     const center = new THREE.Vector3();
-    box.getSize(sizeVec);
+    box.getSize(size);
     box.getCenter(center);
-    const radius = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001) / 2;
-    const scale = earthTargetRadius / radius;
+    const r = Math.max(size.x, size.y, size.z, 0.001) / 2;
+    const scale = earthRadius / r;
     return {
       scale,
-      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [
-        number,
-        number,
-        number,
-      ],
+      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [number, number, number],
     };
-  }, [earthGltf, earthTargetRadius]);
+  }, [earthGltf, earthRadius]);
 
   const moonFit = useMemo(() => {
     if (!moonGltf) return null;
     const box = new THREE.Box3().setFromObject(moonGltf.scene);
-    const sizeVec = new THREE.Vector3();
+    const size = new THREE.Vector3();
     const center = new THREE.Vector3();
-    box.getSize(sizeVec);
+    box.getSize(size);
     box.getCenter(center);
-    const radius = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001) / 2;
-    const targetR = isMobile ? 0.34 : 0.52;
-    const scale = targetR / radius;
+    const r = Math.max(size.x, size.y, size.z, 0.001) / 2;
+    const scale = (isMobile ? 0.24 : 0.36) / r;
     return {
       scale,
-      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [
-        number,
-        number,
-        number,
-      ],
+      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [number, number, number],
     };
   }, [moonGltf, isMobile]);
 
   const issFit = useMemo(() => {
     if (!issGltf) return null;
     const box = new THREE.Box3().setFromObject(issGltf.scene);
-    const sizeVec = new THREE.Vector3();
+    const size = new THREE.Vector3();
     const center = new THREE.Vector3();
-    box.getSize(sizeVec);
+    box.getSize(size);
     box.getCenter(center);
-    const maxAxis = Math.max(sizeVec.x, sizeVec.y, sizeVec.z, 0.001);
-    const targetSpan = isMobile ? 0.86 : 1.34;
-    const scale = targetSpan / maxAxis;
+    const maxAxis = Math.max(size.x, size.y, size.z, 0.001);
+    const scale = (isMobile ? 0.55 : 0.85) / maxAxis;
     return {
       scale,
-      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [
-        number,
-        number,
-        number,
-      ],
+      offset: [-center.x * scale, -center.y * scale, -center.z * scale] as [number, number, number],
     };
   }, [issGltf, isMobile]);
 
@@ -788,94 +575,64 @@ export function SpaceEnvironment({ isMobile, reducedMotion }: SpaceEnvironmentPr
     if (reducedMotion) return;
     const d = Math.min(delta, 0.05);
     const t = state.clock.getElapsedTime();
-    if (earthRef.current) {
-      earthRef.current.rotation.y += d * 0.022;
-    }
-    if (moonOrbitRef.current) {
-      moonOrbitRef.current.position.y = moonPos[1] + Math.sin(t * 0.11) * 0.06;
-    }
-    if (moonSpinRef.current) {
-      moonSpinRef.current.rotation.y += d * 0.026;
-    }
-    if (issOrbitRef.current) {
-      // Gentle lower-right sunlit sweep around Earth so ISS stays clear of the left heading
-      issOrbitRef.current.rotation.y = Math.sin(t * 0.1) * 0.32;
-      issOrbitRef.current.position.y = earthPos[1] + Math.sin(t * 0.13) * 0.12;
-    }
-    if (issSpinRef.current) {
-      issSpinRef.current.rotation.z = Math.sin(t * 0.28) * 0.05;
-      issSpinRef.current.rotation.x = 0.22 + Math.cos(t * 0.2) * 0.04;
+    if (earthRef.current) earthRef.current.rotation.y += d * 0.014;
+    if (moonRef.current) moonRef.current.rotation.y += d * 0.022;
+    if (issRef.current) {
+      issRef.current.position.x = (isMobile ? -1.1 : -2.6) + Math.sin(t * 0.09) * 0.45;
+      issRef.current.rotation.y = 0.4 + Math.cos(t * 0.08) * 0.1;
     }
   });
 
   return (
     <group>
-      {/* Multi-Nebulae subtle parallax planes */}
-      <MultiNebulaeLayer isMobile={isMobile} reducedMotion={reducedMotion} />
+      {/* Faint restrained nebula */}
+      <FaintNebula isMobile={isMobile} reducedMotion={reducedMotion} />
 
-      {/* Crisp deep-space distant pinpoint stars */}
-      <Stars
-        radius={72}
-        depth={45}
-        count={isMobile ? 1200 : 3400}
-        factor={isMobile ? 2.6 : 3.4}
-        saturation={0.22}
-        fade
-        speed={reducedMotion ? 0 : 0.28}
-      />
+      {/* 3-layer starfield with depth & parallax */}
+      <Stars radius={90} depth={45} count={isMobile ? 900 : 2400} factor={2.1} saturation={0.08} fade speed={reducedMotion ? 0 : 0.14} />
+      <Stars radius={52} depth={25} count={isMobile ? 280 : 720} factor={3.1} saturation={0.18} fade speed={reducedMotion ? 0 : 0.22} />
+      <DustLayer isMobile={isMobile} reducedMotion={reducedMotion} />
 
-      {/* Subtle mid-depth blue/violet/cyan accent stars */}
-      <Stars
-        radius={38}
-        depth={18}
-        count={isMobile ? 220 : 580}
-        factor={isMobile ? 3.2 : 4.4}
-        saturation={0.48}
-        fade
-        speed={reducedMotion ? 0 : 0.18}
-      />
+      {/* Sun rising behind Earth's upper-right horizon */}
+      <HorizonSun />
 
-      {/* Restrained cosmic dust */}
-      <CosmicParticles isMobile={isMobile} reducedMotion={reducedMotion} />
-
-      {/* Earth (earth-clouds.glb) behind the astronaut with realistic tilt, clouds & Rayleigh glow */}
+      {/* Earth curving across the bottom third */}
       {earthGltf && earthFit && (
         <group position={earthPos}>
-          <group ref={earthRef} rotation={[0.14, -0.7, 0.41]}>
+          <group ref={earthRef} rotation={[0.16, -0.8, 0.34]}>
             <group position={earthFit.offset} scale={earthFit.scale}>
               <primitive object={earthGltf.scene} />
             </group>
           </group>
-          <EarthCloudDrift radius={earthTargetRadius} reducedMotion={reducedMotion} />
-          <EarthAtmosphere radius={earthTargetRadius} />
+          <EarthCloudAndNightLayer radius={earthRadius} reducedMotion={reducedMotion} />
+          <EarthAtmosphereRim radius={earthRadius} />
         </group>
       )}
 
-      {/* Official NASA Moon in far upper-right background at a distinct depth */}
+      {/* Small distant textured Moon */}
       {moonGltf && moonFit && (
-        <group ref={moonOrbitRef} position={moonPos}>
-          <group ref={moonSpinRef} rotation={[0.12, 1.4, -0.06]}>
-            <group position={moonFit.offset} scale={moonFit.scale}>
-              <primitive object={moonGltf.scene} />
-            </group>
+        <group
+          ref={moonRef}
+          position={isMobile ? [-1.35, 2.05, -14.5] : [-4.1, 2.05, -15.5]}
+          rotation={[0.1, 1.2, 0]}
+        >
+          <group position={moonFit.offset} scale={moonFit.scale}>
+            <primitive object={moonGltf.scene} />
           </group>
         </group>
       )}
 
-      {/* International Space Station (ISS) — small supporting element clear of heading */}
+      {/* Subtle distant ISS */}
       {issGltf && issFit && (
-        <group ref={issOrbitRef} position={earthPos} rotation={[0.14, 0.15, 0.08]}>
-          <group
-            ref={issSpinRef}
-            position={[earthTargetRadius + (isMobile ? 0.35 : 0.72), isMobile ? -0.95 : -1.42, 1.45]}
-            rotation={[0.22, -0.55, 0.14]}
-          >
-            <group position={issFit.offset} scale={issFit.scale}>
-              <primitive object={issGltf.scene} />
-            </group>
+        <group ref={issRef} position={isMobile ? [-1.1, 0.8, -6.5] : [-2.6, 0.9, -6.8]} rotation={[0.18, 0.4, -0.1]}>
+          <group position={issFit.offset} scale={issFit.scale}>
+            <primitive object={issGltf.scene} />
           </group>
         </group>
       )}
+
+      {/* Thin saffron #FF9F45 orbital curve from Earth around astronaut down into About */}
+      <HeroOrbitCurve isMobile={isMobile} />
     </group>
   );
 }

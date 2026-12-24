@@ -161,7 +161,7 @@ export function AboutSection() {
               02 <span className="font-light text-slate-600">/</span> ABOUT
             </h2>
           </div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-500">
+          <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-400">
             18.5204° N · 73.8567° E · PUNE, IN
           </p>
         </div>
@@ -174,10 +174,6 @@ export function AboutSection() {
               revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
             }`}
           >
-            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.26em] text-orbit-blue/80">
-              / SRC_IDENTITY_PORTRAIT
-            </p>
-
             <div className="group relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0B1026]/80 p-2 shadow-[0_24px_80px_rgba(0,0,0,0.55)] backdrop-blur-sm transition-colors duration-300 hover:border-orbit-blue/35">
               <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#071024]">
                 <img
@@ -206,7 +202,7 @@ export function AboutSection() {
             {/* Metadata row inspired by editorial portfolio */}
             <div className="mt-5 grid grid-cols-2 gap-4 border-t border-white/[0.08] pt-4 font-mono">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-slate-400">
                   Location
                 </p>
                 <p className="mt-1 text-xs font-medium text-slate-200">
@@ -214,12 +210,12 @@ export function AboutSection() {
                 </p>
               </div>
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-slate-500">
+                <p className="text-[10px] uppercase tracking-[0.2em] text-slate-400">
                   Status
                 </p>
                 <p className="mt-1 flex items-center gap-2 text-xs font-medium text-orbit-blue">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orbit-blue shadow-[0_0_8px_#48C6FF]" />
-                  Open to Roles
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orbit-blue shadow-[0_0_8px_#48C6FF]" />
+                  Open to software development internships
                 </p>
               </div>
             </div>
@@ -240,12 +236,8 @@ export function AboutSection() {
               </h3>
 
               <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-slate-200 sm:text-base">
-                I&apos;m a third-year Computer Engineering student, aspiring
-                software developer and problem solver.
-              </p>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-[15px]">
-                I enjoy exploring technology, developing practical solutions and
-                transforming ideas into real-world applications.
+                I&apos;m a third-year Computer Engineering student in Pune who
+                builds web and AI projects, including MediLink CARE.
               </p>
 
               {/* Interests Overview */}
@@ -348,9 +340,6 @@ export function AboutSection() {
                   ↓
                 </span>
               </a>
-              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-500">
-                PDF · Verified Asset
-              </span>
             </div>
           </div>
         </div>
@@ -366,7 +355,7 @@ export function AboutSection() {
                 My Journey
               </h3>
             </div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-500">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
               Continuous Evolution
             </p>
           </div>

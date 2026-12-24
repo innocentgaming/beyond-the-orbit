@@ -579,7 +579,7 @@ export function SkillsConstellation() {
 
                 {connectedNodes.length > 0 && (
                   <div className="mt-6 border-t border-white/[0.08] pt-5">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-500">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400">
                       Related Technologies
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -614,7 +614,7 @@ export function SkillsConstellation() {
               </div>
             )}
 
-            <div className="mt-8 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+            <div className="mt-8 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">
               <span>{SKILL_NODES.length} Stars</span>
               <span>{SKILL_CATEGORIES.length} Clusters</span>
             </div>
@@ -638,7 +638,7 @@ export function SkillsConstellation() {
             destination.
           </p>
 
-          <div className="mt-10 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
+          <div className="mt-10 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-400">
             <div className="h-8 w-px bg-gradient-to-b from-orbit-blue/60 to-orbit-violet/20" />
             <span>04 / Project Universe</span>
           </div>

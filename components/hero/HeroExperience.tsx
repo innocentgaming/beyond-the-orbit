@@ -4,9 +4,11 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import { HeroIntroOverlay } from './HeroIntroOverlay';
 import {
+  bindAudioUnlock,
   getSavedSoundPref,
   getSavedVolume,
   pauseAmbientMusic,
+  playSectionChangeSound,
   setSavedSoundPref,
   setSavedVolume,
   startAmbientMusic,
@@ -34,10 +36,32 @@ export function HeroExperience() {
     const pref = getSavedSoundPref();
     if (pref === 'on') {
       setMuted(false);
+      // Resume on next gesture if browser blocks autoplay on reload
+      bindAudioUnlock();
     }
     setVolume(getSavedVolume());
     if (window.localStorage.getItem('bto_recruiter_mode') === '1') {
       setRecruiterMode(true);
+    }
+
+    // Soft subtle tone when transitioning between portfolio chapters
+    let lastSection = 'hero';
+    const sectionIds = ['hero', 'about', 'skills', 'projects', 'achievements', 'contact'];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible && visible.target.id !== lastSection) {
+          lastSection = visible.target.id;
+          playSectionChangeSound();
+        }
+      },
+      { threshold: 0.45 }
+    );
+    for (const id of sectionIds) {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
     }
 
     const onVisibility = () => {
@@ -60,6 +84,7 @@ export function HeroExperience() {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('bto:toggle-sound', onShortcutToggle);
     return () => {
+      io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('bto:toggle-sound', onShortcutToggle);
       pauseAmbientMusic(false);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ProjectItem } from '@/data/projects';
-import { playCaseStudyOpenSound } from '@/lib/sound';
+import { playCaseStudyCloseSound, playCaseStudyOpenSound } from '@/lib/sound';
 import { ProjectVisual } from './ProjectVisual';
 
 interface ProjectCaseStudyModalProps {
@@ -38,6 +38,7 @@ export function ProjectCaseStudyModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        playCaseStudyCloseSound();
         onClose();
       } else if (e.key === 'ArrowRight' && allProjects.length > 1) {
         onSelectProject(allProjects[(currentIndex + 1) % allProjects.length]);
@@ -84,7 +85,10 @@ export function ProjectCaseStudyModal({
       aria-modal="true"
       aria-labelledby="case-study-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#050816]/85 p-4 backdrop-blur-xl sm:p-6"
-      onClick={onClose}
+      onClick={() => {
+        playCaseStudyCloseSound();
+        onClose();
+      }}
     >
       <div
         ref={dialogRef}
@@ -101,7 +105,10 @@ export function ProjectCaseStudyModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              playCaseStudyCloseSound();
+              onClose();
+            }}
             data-cursor="button"
             data-cursor-label="CLOSE"
             aria-label="Close case study"

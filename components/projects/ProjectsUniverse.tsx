@@ -8,7 +8,7 @@ import {
   type ProjectFilterId,
   type ProjectItem,
 } from '@/data/projects';
-import { playPlanetClickSound } from '@/lib/sound';
+import { playPlanetClickSound, playPlanetHoverSound } from '@/lib/sound';
 import { ProjectVisual } from './ProjectVisual';
 import { ProjectCaseStudyModal } from './ProjectCaseStudyModal';
 
@@ -79,6 +79,11 @@ export function ProjectsUniverse() {
     };
   }, []);
 
+  const handlePlanetHover = (id: string | null) => {
+    if (id && id !== hoveredId) playPlanetHoverSound();
+    setHoveredId(id);
+  };
+
   const handlePlanetSelect = (project: ProjectItem) => {
     playPlanetClickSound();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -92,7 +97,7 @@ export function ProjectsUniverse() {
     flyTimerRef.current = window.setTimeout(() => {
       setCaseStudyProject(project);
       setFlyingToId(null);
-    }, 360);
+    }, 620);
   };
 
   return (
@@ -100,7 +105,7 @@ export function ProjectsUniverse() {
       id="projects"
       ref={sectionRef}
       aria-labelledby="projects-heading"
-      className="relative z-20 w-full overflow-hidden bg-gradient-to-b from-[#03040A]/45 via-[#03040A]/64 to-[#03040A]/45 py-24 sm:py-28 lg:py-32"
+      className="relative z-20 w-full overflow-hidden bg-[#03040A] py-24 sm:py-28 lg:py-32"
     >
       {/* Subtle orbital ambient glow */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -203,21 +208,15 @@ export function ProjectsUniverse() {
               revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
             }`}
           >
-            {/* Interactive 3D Planetary Orbit Canvas (Desktop/Tablet) */}
+            {/* Interactive 3D Planetary Orbit Canvas (unboxed, full width) */}
             <div className="hidden md:block">
-              <div
-                style={{
-                  transform: flyingToId ? 'scale(1.06)' : 'scale(1)',
-                  transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
-                }}
-              >
-                <ProjectPlanetsCanvas
-                  filteredIds={filteredIds}
-                  hoveredId={hoveredId}
-                  onHover={setHoveredId}
-                  onSelect={handlePlanetSelect}
-                />
-              </div>
+              <ProjectPlanetsCanvas
+                filteredIds={filteredIds}
+                hoveredId={hoveredId}
+                focusId={flyingToId}
+                onHover={handlePlanetHover}
+                onSelect={handlePlanetSelect}
+              />
 
               {/* Accessible & Keyboard-Navigable Planet Strip */}
               <div
@@ -235,8 +234,8 @@ export function ProjectsUniverse() {
                       role="listitem"
                       data-cursor="project"
                       data-cursor-label="VIEW PROJECT"
-                      onMouseEnter={() => setHoveredId(project.id)}
-                      onMouseLeave={() => setHoveredId(null)}
+                      onMouseEnter={() => handlePlanetHover(project.id)}
+                      onMouseLeave={() => handlePlanetHover(null)}
                       onFocus={() => setHoveredId(project.id)}
                       onBlur={() => setHoveredId(null)}
                       onClick={() => handlePlanetSelect(project)}

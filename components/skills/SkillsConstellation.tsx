@@ -9,31 +9,31 @@ import {
   type SkillNode,
 } from '@/data/skills';
 
-// Deterministic deep-space background stars inside SVG (prevents hydration mismatch)
+// Deterministic deep-space background stars with subtle twinkle delays
 const BG_STARS = [
-  { x: 48, y: 64, r: 1.1, o: 0.45 },
-  { x: 132, y: 318, r: 0.9, o: 0.3 },
-  { x: 248, y: 58, r: 1.2, o: 0.4 },
-  { x: 356, y: 122, r: 0.85, o: 0.35 },
-  { x: 382, y: 392, r: 1.0, o: 0.32 },
-  { x: 468, y: 48, r: 1.3, o: 0.42 },
-  { x: 528, y: 416, r: 0.9, o: 0.28 },
-  { x: 634, y: 78, r: 1.1, o: 0.4 },
-  { x: 696, y: 242, r: 0.85, o: 0.3 },
-  { x: 782, y: 44, r: 1.0, o: 0.36 },
-  { x: 928, y: 92, r: 1.2, o: 0.42 },
-  { x: 944, y: 312, r: 0.9, o: 0.35 },
-  { x: 896, y: 518, r: 1.1, o: 0.32 },
-  { x: 112, y: 516, r: 0.9, o: 0.34 },
-  { x: 442, y: 524, r: 1.2, o: 0.38 },
-  { x: 562, y: 146, r: 0.8, o: 0.28 },
-  { x: 76, y: 394, r: 1.0, o: 0.3 },
-  { x: 966, y: 414, r: 0.85, o: 0.28 },
+  { x: 48, y: 64, r: 1.15, o: 0.5, d: '0s' },
+  { x: 132, y: 318, r: 0.9, o: 0.32, d: '1.1s' },
+  { x: 248, y: 58, r: 1.2, o: 0.42, d: '2.3s' },
+  { x: 356, y: 122, r: 0.85, o: 0.35, d: '0.7s' },
+  { x: 382, y: 392, r: 1.0, o: 0.34, d: '1.8s' },
+  { x: 468, y: 48, r: 1.3, o: 0.44, d: '2.9s' },
+  { x: 528, y: 416, r: 0.9, o: 0.3, d: '0.4s' },
+  { x: 634, y: 78, r: 1.1, o: 0.42, d: '1.5s' },
+  { x: 696, y: 242, r: 0.85, o: 0.32, d: '2.6s' },
+  { x: 782, y: 44, r: 1.05, o: 0.38, d: '0.9s' },
+  { x: 928, y: 92, r: 1.2, o: 0.44, d: '2.0s' },
+  { x: 944, y: 312, r: 0.9, o: 0.36, d: '3.1s' },
+  { x: 896, y: 518, r: 1.1, o: 0.34, d: '1.3s' },
+  { x: 112, y: 516, r: 0.95, o: 0.34, d: '2.2s' },
+  { x: 442, y: 524, r: 1.2, o: 0.38, d: '0.5s' },
+  { x: 562, y: 146, r: 0.8, o: 0.28, d: '1.7s' },
+  { x: 76, y: 394, r: 1.0, o: 0.32, d: '2.8s' },
+  { x: 966, y: 414, r: 0.85, o: 0.3, d: '1.0s' },
 ];
 
 const STATUS_BADGE_CLASSES: Record<SkillNode['status'], string> = {
   'Working with': 'border-orbit-blue/35 bg-orbit-blue/[0.12] text-sky-200',
-  Learning: 'border-orbit-violet/35 bg-orbit-violet/[0.12] text-violet-200',
+  'Currently Learning': 'border-orbit-violet/35 bg-orbit-violet/[0.12] text-violet-200',
   Exploring: 'border-cyan-400/30 bg-cyan-400/[0.08] text-cyan-200',
 };
 
@@ -42,9 +42,8 @@ export function SkillsConstellation() {
   const svgWrapRef = useRef<HTMLDivElement>(null);
   const [revealed, setRevealed] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SkillCategoryId | 'all'>('all');
-  const [selectedSkillId, setSelectedSkillId] = useState<string>('react');
+  const [selectedSkillId, setSelectedSkillId] = useState<string | null>('cpp');
   const [hoveredSkillId, setHoveredSkillId] = useState<string | null>(null);
-  const [hasInteracted, setHasInteracted] = useState(false);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -54,10 +53,10 @@ export function SkillsConstellation() {
     return map;
   }, []);
 
-  const categoryMap = useMemo(() => {
-    const map = new Map(SKILL_CATEGORIES.map((c) => [c.id, c]));
-    return map;
-  }, []);
+  const categoryMap = useMemo(
+    () => new Map(SKILL_CATEGORIES.map((c) => [c.id, c])),
+    []
+  );
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -90,28 +89,37 @@ export function SkillsConstellation() {
     };
   }, []);
 
-  const activeSkillId = hoveredSkillId ?? selectedSkillId;
-  const activeSkill = nodeMap.get(activeSkillId) ?? SKILL_NODES[0];
-  const activeSkillCategory = categoryMap.get(activeSkill.category);
+  const focusSkillId = hoveredSkillId ?? selectedSkillId;
+  const activeSkill = focusSkillId ? nodeMap.get(focusSkillId) ?? null : null;
+  const activeSkillCategory = activeSkill
+    ? categoryMap.get(activeSkill.category)
+    : undefined;
 
-  // Compute connected node IDs for the currently hovered/selected skill
-  const connectedIds = useMemo(() => {
-    const set = new Set<string>([activeSkillId]);
+  const connectedNodes = useMemo(() => {
+    if (!focusSkillId) return [] as SkillNode[];
+    const ids = new Set<string>();
     for (const conn of SKILL_CONNECTIONS) {
-      if (conn.from === activeSkillId) set.add(conn.to);
-      if (conn.to === activeSkillId) set.add(conn.from);
+      if (conn.from === focusSkillId) ids.add(conn.to);
+      if (conn.to === focusSkillId) ids.add(conn.from);
     }
-    return set;
-  }, [activeSkillId]);
+    return Array.from(ids)
+      .map((id) => nodeMap.get(id))
+      .filter((n): n is SkillNode => Boolean(n));
+  }, [focusSkillId, nodeMap]);
 
-  const handleSelectSkill = (id: string) => {
-    setSelectedSkillId(id);
-    setHasInteracted(true);
+  const connectedIdSet = useMemo(() => {
+    const set = new Set<string>();
+    if (focusSkillId) set.add(focusSkillId);
+    for (const n of connectedNodes) set.add(n.id);
+    return set;
+  }, [focusSkillId, connectedNodes]);
+
+  const handleToggleSkill = (id: string) => {
+    setSelectedSkillId((prev) => (prev === id ? null : id));
   };
 
   const handleCategoryChange = (cat: SkillCategoryId | 'all') => {
     setActiveCategory(cat);
-    setHasInteracted(true);
     if (cat !== 'all') {
       const firstInCat = SKILL_NODES.find((n) => n.category === cat);
       if (firstInCat) setSelectedSkillId(firstInCat.id);
@@ -121,7 +129,7 @@ export function SkillsConstellation() {
   const handleReset = () => {
     setActiveCategory('all');
     setHoveredSkillId(null);
-    setSelectedSkillId('react');
+    setSelectedSkillId(null);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -130,7 +138,7 @@ export function SkillsConstellation() {
     if (!rect) return;
     const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setParallax({ x: nx * 8, y: ny * 6 });
+    setParallax({ x: nx * 7, y: ny * 5 });
   };
 
   const handlePointerLeave = () => {
@@ -157,7 +165,7 @@ export function SkillsConstellation() {
       </div>
 
       <div className="relative z-10 mx-auto max-w-7xl px-6 sm:px-10">
-        {/* 1. Editorial Section Introduction */}
+        {/* Editorial Section Introduction */}
         <div
           className={`flex flex-wrap items-end justify-between gap-6 border-b border-white/[0.08] pb-7 transition-all duration-700 ${
             revealed ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
@@ -165,33 +173,30 @@ export function SkillsConstellation() {
         >
           <div className="max-w-2xl">
             <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-orbit-blue/90">
-              03 / SKILLS
+              03 / SKILLS CONSTELLATION
             </p>
             <h2
               id="skills-heading"
               className="mt-2 font-display text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl"
             >
-              MY TECHNICAL{' '}
+              MY WORLD OF{' '}
               <span className="bg-gradient-to-r from-orbit-blue via-sky-200 to-orbit-violet bg-clip-text text-transparent">
-                UNIVERSE
+                TECHNOLOGY.
               </span>
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-400 sm:text-[15px]">
-              Every technology I explore adds another star to my universe.
-              Discover the tools, languages and ideas shaping my journey as a
-              developer.
+              A growing collection of languages, tools and ideas that shape the
+              way I build, experiment and solve problems.
             </p>
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-slate-400">
             <span className="h-1.5 w-1.5 rounded-full bg-orbit-blue shadow-[0_0_8px_#48C6FF]" />
-            <span>
-              {hasInteracted ? `${SKILL_NODES.length} Mapped Stars` : 'Hover or tap any star'}
-            </span>
+            <span>Select any star to explore</span>
           </div>
         </div>
 
-        {/* 2. Category Navigation */}
+        {/* Category Navigation */}
         <div
           role="tablist"
           aria-label="Filter skill constellations"
@@ -204,7 +209,7 @@ export function SkillsConstellation() {
             role="tab"
             aria-selected={activeCategory === 'all'}
             data-cursor="button"
-            data-cursor-label="SELECT CATEGORY"
+            data-cursor-label="SELECT"
             onClick={() => handleCategoryChange('all')}
             className={`rounded-full border px-4 py-2 font-mono text-[10px] uppercase tracking-[0.18em] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue/60 ${
               activeCategory === 'all'
@@ -212,7 +217,7 @@ export function SkillsConstellation() {
                 : 'border-white/[0.1] bg-white/[0.025] text-slate-400 hover:border-white/25 hover:text-slate-200'
             }`}
           >
-            All Constellations ({SKILL_NODES.length})
+            All Systems
           </button>
 
           {SKILL_CATEGORIES.map((cat) => {
@@ -224,7 +229,7 @@ export function SkillsConstellation() {
                 role="tab"
                 aria-selected={isSelected}
                 data-cursor="button"
-                data-cursor-label="SELECT CATEGORY"
+                data-cursor-label="SELECT"
                 onClick={() => handleCategoryChange(cat.id)}
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 font-mono text-[10px] uppercase tracking-[0.18em] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue/60 ${
                   isSelected
@@ -245,344 +250,399 @@ export function SkillsConstellation() {
             );
           })}
 
-          {activeCategory !== 'all' && (
+          {(activeCategory !== 'all' || selectedSkillId !== null) && (
             <button
               type="button"
               data-cursor="button"
-              data-cursor-label="EXPLORE"
+              data-cursor-label="RESET MAP"
               onClick={handleReset}
               className="ml-auto font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400 underline underline-offset-4 transition-colors hover:text-orbit-blue focus:outline-none focus-visible:text-orbit-blue"
             >
-              Reset View
+              Reset Map
             </button>
           )}
         </div>
 
-        {/* 3. Main Interactive Constellation (Desktop / Tablet SVG) */}
+        {/* Main Spatial Layout: Constellation + Side Detail Panel (Desktop) */}
         <div
-          ref={svgWrapRef}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          data-cursor="scroll"
-          data-cursor-label="EXPLORE"
-          className={`relative mt-8 hidden overflow-hidden rounded-3xl border border-white/[0.08] bg-[radial-gradient(ellipse_at_50%_40%,rgba(11,16,38,0.85)_0%,rgba(5,8,22,0.96)_72%)] shadow-[0_30px_90px_rgba(0,0,0,0.55)] md:block transition-all delay-150 duration-700 ${
+          className={`mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px] lg:items-stretch transition-all delay-150 duration-700 ${
             revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
           }`}
         >
-          {/* Faint orbital guide rings */}
-          <svg
-            viewBox="0 0 1000 560"
-            className="h-auto w-full select-none"
-            role="img"
-            aria-label="Interactive skills constellation map connecting programming languages, web development, AI/ML, databases, and tools"
-            style={{
-              transform: reducedMotion
-                ? 'none'
-                : `translate3d(${parallax.x.toFixed(2)}px, ${parallax.y.toFixed(2)}px, 0)`,
-              transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
+          {/* Desktop / Tablet Interactive SVG Star Map */}
+          <div
+            ref={svgWrapRef}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            data-cursor="scroll"
+            data-cursor-label="EXPLORE"
+            className="relative hidden overflow-hidden rounded-3xl border border-white/[0.08] bg-[radial-gradient(ellipse_at_50%_40%,rgba(11,16,38,0.88)_0%,rgba(5,8,22,0.98)_74%)] shadow-[0_30px_90px_rgba(0,0,0,0.55)] md:flex md:items-center"
           >
-            <defs>
-              <filter id="starGlow" x="-80%" y="-80%" width="260%" height="260%">
-                <feGaussianBlur stdDeviation="4" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-              <radialGradient id="nebulaCyan" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#48C6FF" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#48C6FF" stopOpacity="0" />
-              </radialGradient>
-              <radialGradient id="nebulaViolet" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.15" />
-                <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
-              </radialGradient>
-            </defs>
+            <svg
+              viewBox="0 0 1000 560"
+              className="h-auto w-full select-none"
+              role="img"
+              aria-label="Interactive skills constellation map connecting programming languages, web development, AI and data, databases, and tools"
+              style={{
+                transform: reducedMotion
+                  ? 'none'
+                  : `translate3d(${parallax.x.toFixed(2)}px, ${parallax.y.toFixed(2)}px, 0)`,
+                transition: 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <defs>
+                <filter id="starGlow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <radialGradient id="nebulaCyan" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#48C6FF" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="#48C6FF" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="nebulaViolet" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
+                </radialGradient>
+              </defs>
 
-            {/* Subtle cosmic nebula washes */}
-            <circle cx="200" cy="210" r="190" fill="url(#nebulaCyan)" />
-            <circle cx="515" cy="250" r="210" fill="url(#nebulaCyan)" opacity="0.65" />
-            <circle cx="815" cy="200" r="185" fill="url(#nebulaViolet)" />
-            <circle cx="755" cy="455" r="150" fill="url(#nebulaViolet)" opacity="0.7" />
+              {/* Soft cosmic nebula regions */}
+              <circle cx="200" cy="210" r="190" fill="url(#nebulaCyan)" />
+              <circle cx="515" cy="250" r="210" fill="url(#nebulaCyan)" opacity="0.65" />
+              <circle cx="815" cy="200" r="185" fill="url(#nebulaViolet)" />
+              <circle cx="755" cy="455" r="150" fill="url(#nebulaViolet)" opacity="0.7" />
 
-            {/* Subtle orbital arcs */}
-            <ellipse
-              cx="500"
-              cy="285"
-              rx="410"
-              ry="205"
-              fill="none"
-              stroke="rgba(148,163,184,0.06)"
-              strokeDasharray="3 8"
-            />
-            <ellipse
-              cx="500"
-              cy="285"
-              rx="250"
-              ry="135"
-              fill="none"
-              stroke="rgba(72,198,255,0.06)"
-            />
-
-            {/* Background distant stars */}
-            {BG_STARS.map((s, idx) => (
-              <circle
-                key={idx}
-                cx={s.x}
-                cy={s.y}
-                r={s.r}
-                fill="#cbd5f5"
-                opacity={s.o}
+              {/* Subtle orbital guide rings */}
+              <ellipse
+                cx="500"
+                cy="285"
+                rx="410"
+                ry="205"
+                fill="none"
+                stroke="rgba(148,163,184,0.06)"
+                strokeDasharray="3 8"
               />
-            ))}
+              <ellipse
+                cx="500"
+                cy="285"
+                rx="250"
+                ry="135"
+                fill="none"
+                stroke="rgba(72,198,255,0.06)"
+              />
 
-            {/* Constellation group labels */}
-            {SKILL_CATEGORIES.map((cat) => {
-              const inFilter = activeCategory === 'all' || activeCategory === cat.id;
-              return (
-                <text
-                  key={cat.id}
-                  x={cat.labelPos.x}
-                  y={cat.labelPos.y}
-                  textAnchor="middle"
-                  fill={inFilter ? cat.accent : '#64748b'}
-                  opacity={inFilter ? 0.78 : 0.25}
-                  fontSize="10"
-                  fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
-                  letterSpacing="2.4"
-                  className="uppercase transition-opacity duration-300"
-                >
-                  {cat.shortLabel}
-                </text>
-              );
-            })}
-
-            {/* Connecting orbital lines */}
-            {SKILL_CONNECTIONS.map((conn) => {
-              const a = nodeMap.get(conn.from);
-              const b = nodeMap.get(conn.to);
-              if (!a || !b) return null;
-
-              const matchesFilter =
-                activeCategory === 'all' ||
-                a.category === activeCategory ||
-                b.category === activeCategory;
-              const isHighlighted =
-                conn.from === activeSkillId || conn.to === activeSkillId;
-              const catAccent = categoryMap.get(activeSkill.category)?.accent ?? '#48C6FF';
-
-              let stroke = conn.crossGroup
-                ? 'rgba(148,163,184,0.1)'
-                : 'rgba(148,163,184,0.22)';
-              let strokeWidth = conn.crossGroup ? 0.8 : 1.1;
-              let opacity = matchesFilter ? 1 : 0.14;
-
-              if (isHighlighted && matchesFilter) {
-                stroke = catAccent;
-                strokeWidth = 1.9;
-                opacity = 0.95;
-              } else if (!matchesFilter) {
-                opacity = 0.08;
-              }
-
-              return (
-                <line
-                  key={`${conn.from}-${conn.to}`}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke={stroke}
-                  strokeWidth={strokeWidth}
-                  strokeDasharray={conn.crossGroup && !isHighlighted ? '2 5' : undefined}
-                  opacity={opacity}
-                  className="transition-all duration-300"
+              {/* Subtle twinkling background stars */}
+              {BG_STARS.map((s, idx) => (
+                <circle
+                  key={idx}
+                  cx={s.x}
+                  cy={s.y}
+                  r={s.r}
+                  fill="#cbd5f5"
+                  opacity={s.o}
+                  className={reducedMotion ? undefined : 'animate-pulse-slow'}
+                  style={reducedMotion ? undefined : { animationDelay: s.d }}
                 />
-              );
-            })}
+              ))}
 
-            {/* Skill Star Nodes */}
-            {SKILL_NODES.map((node) => {
-              const cat = categoryMap.get(node.category);
-              const accent = cat?.accent ?? '#48C6FF';
-              const isSelected = node.id === activeSkillId;
-              const isConnected = connectedIds.has(node.id);
-              const inFilter =
-                activeCategory === 'all' || node.category === activeCategory;
-              const dimmed = !inFilter || (!isConnected && !isSelected);
-              const offset = node.labelOffset ?? { dx: 0, dy: -16, anchor: 'middle' };
+              {/* Cluster labels */}
+              {SKILL_CATEGORIES.map((cat) => {
+                const inFilter = activeCategory === 'all' || activeCategory === cat.id;
+                return (
+                  <text
+                    key={cat.id}
+                    x={cat.labelPos.x}
+                    y={cat.labelPos.y}
+                    textAnchor="middle"
+                    fill={inFilter ? cat.accent : '#64748b'}
+                    opacity={inFilter ? 0.8 : 0.25}
+                    fontSize="10"
+                    fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
+                    letterSpacing="2.4"
+                    className="uppercase transition-opacity duration-300"
+                  >
+                    {cat.shortLabel}
+                  </text>
+                );
+              })}
 
-              return (
-                <g
-                  key={node.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${node.name} — ${cat?.label ?? ''} (${node.status})`}
-                  data-cursor="project"
-                  data-cursor-label="VIEW SKILL"
-                  onMouseEnter={() => setHoveredSkillId(node.id)}
-                  onMouseLeave={() => setHoveredSkillId(null)}
-                  onFocus={() => setHoveredSkillId(node.id)}
-                  onBlur={() => setHoveredSkillId(null)}
-                  onClick={() => handleSelectSkill(node.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleSelectSkill(node.id);
-                    }
-                  }}
-                  className="cursor-pointer outline-none"
-                  opacity={inFilter ? (dimmed ? 0.38 : 1) : 0.18}
-                  style={{ transition: 'opacity 0.3s ease' }}
-                >
-                  {/* Generous invisible hit area for effortless hovering */}
-                  <circle cx={node.x} cy={node.y} r="22" fill="transparent" />
+              {/* Orbital connecting lines */}
+              {SKILL_CONNECTIONS.map((conn) => {
+                const a = nodeMap.get(conn.from);
+                const b = nodeMap.get(conn.to);
+                if (!a || !b) return null;
 
-                  {/* Active selection outer halo */}
-                  {isSelected && (
+                const matchesFilter =
+                  activeCategory === 'all' ||
+                  a.category === activeCategory ||
+                  b.category === activeCategory;
+                const isHighlighted =
+                  focusSkillId !== null &&
+                  (conn.from === focusSkillId || conn.to === focusSkillId);
+                const lineAccent = activeSkillCategory?.accent ?? '#48C6FF';
+
+                let stroke = conn.crossGroup
+                  ? 'rgba(148,163,184,0.1)'
+                  : 'rgba(148,163,184,0.22)';
+                let strokeWidth = conn.crossGroup ? 0.8 : 1.1;
+                let opacity = matchesFilter ? 1 : 0.14;
+
+                if (isHighlighted && matchesFilter) {
+                  stroke = lineAccent;
+                  strokeWidth = 2;
+                  opacity = 0.95;
+                } else if (focusSkillId !== null && matchesFilter) {
+                  opacity = conn.crossGroup ? 0.25 : 0.42;
+                } else if (!matchesFilter) {
+                  opacity = 0.08;
+                }
+
+                return (
+                  <line
+                    key={`${conn.from}-${conn.to}`}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={stroke}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={conn.crossGroup && !isHighlighted ? '2 5' : undefined}
+                    opacity={opacity}
+                    className="transition-all duration-300"
+                  />
+                );
+              })}
+
+              {/* Skill Star Nodes */}
+              {SKILL_NODES.map((node) => {
+                const cat = categoryMap.get(node.category);
+                const accent = cat?.accent ?? '#48C6FF';
+                const isSelected = node.id === focusSkillId;
+                const isConnected = connectedIdSet.has(node.id);
+                const inFilter =
+                  activeCategory === 'all' || node.category === activeCategory;
+                const dimmed =
+                  !inFilter ||
+                  (focusSkillId !== null && !isConnected && !isSelected);
+                const offset = node.labelOffset ?? { dx: 0, dy: -16, anchor: 'middle' };
+
+                return (
+                  <g
+                    key={node.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedSkillId === node.id}
+                    aria-label={`${node.name} — ${cat?.label ?? ''} (${node.status})`}
+                    data-cursor="project"
+                    data-cursor-label="VIEW SKILL"
+                    onMouseEnter={() => setHoveredSkillId(node.id)}
+                    onMouseLeave={() => setHoveredSkillId(null)}
+                    onFocus={() => setHoveredSkillId(node.id)}
+                    onBlur={() => setHoveredSkillId(null)}
+                    onClick={() => handleToggleSkill(node.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleToggleSkill(node.id);
+                      }
+                    }}
+                    className="cursor-pointer outline-none"
+                    opacity={inFilter ? (dimmed ? 0.36 : 1) : 0.16}
+                    style={{ transition: 'opacity 0.3s ease' }}
+                  >
+                    <circle cx={node.x} cy={node.y} r="22" fill="transparent" />
+
+                    {isSelected && (
+                      <circle
+                        cx={node.x}
+                        cy={node.y}
+                        r={node.size + 10}
+                        fill="none"
+                        stroke={accent}
+                        strokeWidth="1"
+                        opacity="0.72"
+                      />
+                    )}
+
                     <circle
                       cx={node.x}
                       cy={node.y}
-                      r={node.size + 10}
-                      fill="none"
-                      stroke={accent}
-                      strokeWidth="1"
-                      opacity="0.7"
+                      r={isSelected ? node.size + 3 : node.size}
+                      fill={accent}
+                      filter={isSelected || (focusSkillId && isConnected) ? 'url(#starGlow)' : undefined}
+                      opacity={isSelected ? 1 : 0.85}
+                      className="transition-all duration-300"
                     />
-                  )}
 
-                  {/* Soft glow circle */}
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={isSelected ? node.size + 3 : node.size}
-                    fill={accent}
-                    filter={isSelected || isConnected ? 'url(#starGlow)' : undefined}
-                    opacity={isSelected ? 1 : 0.85}
-                    className="transition-all duration-300"
+                    <circle
+                      cx={node.x}
+                      cy={node.y}
+                      r={Math.max(2, node.size * 0.42)}
+                      fill="#ffffff"
+                    />
+
+                    <text
+                      x={node.x + offset.dx}
+                      y={node.y + offset.dy}
+                      textAnchor={offset.anchor ?? 'middle'}
+                      fill={
+                        isSelected
+                          ? '#ffffff'
+                          : focusSkillId && isConnected
+                            ? '#e2e8f0'
+                            : '#94a3b8'
+                      }
+                      fontSize={isSelected ? '12.5' : '11.2'}
+                      fontWeight={isSelected ? '600' : '500'}
+                      fontFamily="var(--font-inter), Inter, system-ui, sans-serif"
+                      className="pointer-events-none transition-all duration-200"
+                    >
+                      {node.name}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          {/* Mobile Touch-Friendly Constellation Grid */}
+          <div className="grid grid-cols-2 gap-2.5 md:hidden">
+            {visibleSkills.map((node) => {
+              const cat = categoryMap.get(node.category);
+              const isSelected = node.id === focusSkillId;
+              return (
+                <button
+                  key={node.id}
+                  type="button"
+                  aria-pressed={selectedSkillId === node.id}
+                  onClick={() => handleToggleSkill(node.id)}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left transition-all ${
+                    isSelected
+                      ? 'border-orbit-blue/55 bg-orbit-blue/[0.12] text-white shadow-[0_0_20px_rgba(72,198,255,0.16)]'
+                      : 'border-white/[0.08] bg-white/[0.025] text-slate-300'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: cat?.accent ?? '#48C6FF',
+                      boxShadow: isSelected
+                        ? `0 0 10px ${cat?.accent ?? '#48C6FF'}`
+                        : 'none',
+                    }}
                   />
-
-                  {/* Bright star core */}
-                  <circle
-                    cx={node.x}
-                    cy={node.y}
-                    r={Math.max(2, node.size * 0.42)}
-                    fill="#ffffff"
-                  />
-
-                  {/* Readable skill label */}
-                  <text
-                    x={node.x + offset.dx}
-                    y={node.y + offset.dy}
-                    textAnchor={offset.anchor ?? 'middle'}
-                    fill={isSelected ? '#ffffff' : isConnected ? '#e2e8f0' : '#94a3b8'}
-                    fontSize={isSelected ? '12.5' : '11.2'}
-                    fontWeight={isSelected ? '600' : '500'}
-                    fontFamily="var(--font-inter), Inter, system-ui, sans-serif"
-                    className="pointer-events-none transition-all duration-200"
-                  >
-                    {node.name}
-                  </text>
-                </g>
+                  <span className="truncate text-xs font-medium">{node.name}</span>
+                </button>
               );
             })}
-          </svg>
-        </div>
+          </div>
 
-        {/* Mobile / Narrow Screen Tap-to-Explore Constellation List */}
-        <div
-          className={`mt-7 grid grid-cols-2 gap-2.5 md:hidden transition-all delay-150 duration-700 ${
-            revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
-          }`}
-        >
-          {visibleSkills.map((node) => {
-            const cat = categoryMap.get(node.category);
-            const isSelected = node.id === activeSkillId;
-            return (
-              <button
-                key={node.id}
-                type="button"
-                onClick={() => handleSelectSkill(node.id)}
-                className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-left transition-all ${
-                  isSelected
-                    ? 'border-orbit-blue/55 bg-orbit-blue/[0.12] text-white shadow-[0_0_20px_rgba(72,198,255,0.16)]'
-                    : 'border-white/[0.08] bg-white/[0.025] text-slate-300'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: cat?.accent ?? '#48C6FF',
-                    boxShadow: isSelected
-                      ? `0 0 10px ${cat?.accent ?? '#48C6FF'}`
-                      : 'none',
-                  }}
-                />
-                <span className="truncate text-xs font-medium">{node.name}</span>
-              </button>
-            );
-          })}
-        </div>
+          {/* Side Detail Panel (Desktop) / Bottom Detail Panel (Mobile) */}
+          <aside
+            aria-live="polite"
+            className="flex flex-col justify-between rounded-3xl border border-white/[0.09] bg-[#0B1026]/75 p-6 backdrop-blur-md"
+          >
+            {activeSkill && activeSkillCategory ? (
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{
+                      backgroundColor: activeSkillCategory.accent,
+                      boxShadow: `0 0 12px ${activeSkillCategory.accent}`,
+                    }}
+                  />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400">
+                    {activeSkillCategory.label}
+                  </span>
+                </div>
 
-        {/* 4. Selected Skill Information Panel */}
-        <div
-          aria-live="polite"
-          className={`mt-6 rounded-2xl border border-white/[0.09] bg-[#0B1026]/70 p-6 backdrop-blur-md transition-all delay-200 duration-700 sm:p-7 ${
-            revealed ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-          }`}
-        >
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
+                <h3 className="mt-3 font-display text-2xl font-bold text-white">
+                  {activeSkill.name}
+                </h3>
+
                 <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full"
-                  style={{
-                    backgroundColor: activeSkillCategory?.accent ?? '#48C6FF',
-                    boxShadow: `0 0 12px ${activeSkillCategory?.accent ?? '#48C6FF'}`,
-                  }}
-                />
-                <span className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-400">
-                  {activeSkillCategory?.label}
-                </span>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] ${
+                  className={`mt-3 inline-flex rounded-full border px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] ${
                     STATUS_BADGE_CLASSES[activeSkill.status]
                   }`}
                 >
                   {activeSkill.status}
                 </span>
+
+                <p className="mt-4 text-sm leading-relaxed text-slate-300">
+                  {activeSkill.description}
+                </p>
+
+                {connectedNodes.length > 0 && (
+                  <div className="mt-6 border-t border-white/[0.08] pt-5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-slate-500">
+                      Related Technologies
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {connectedNodes.map((rel) => (
+                        <button
+                          key={rel.id}
+                          type="button"
+                          data-cursor="button"
+                          data-cursor-label="VIEW SKILL"
+                          onClick={() => setSelectedSkillId(rel.id)}
+                          className="rounded-full border border-white/[0.1] bg-white/[0.03] px-3 py-1 font-mono text-[10px] text-slate-300 transition hover:border-orbit-blue/45 hover:bg-orbit-blue/10 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-orbit-blue"
+                        >
+                          {rel.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+            ) : (
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-orbit-blue/80">
+                  / Constellation Overview
+                </p>
+                <h3 className="mt-3 font-display text-xl font-bold text-white">
+                  Explore any star
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
+                  Hover or select any technology node in the map to inspect its
+                  role, learning status, and connected disciplines.
+                </p>
+              </div>
+            )}
 
-              <h3 className="mt-2.5 font-display text-xl font-bold text-white sm:text-2xl">
-                {activeSkill.name}
-              </h3>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
-                {activeSkill.description}
-              </p>
+            <div className="mt-8 flex items-center justify-between border-t border-white/[0.08] pt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+              <span>{SKILL_NODES.length} Stars</span>
+              <span>{SKILL_CATEGORIES.length} Clusters</span>
             </div>
-
-            <div className="shrink-0 font-mono text-[10px] uppercase tracking-[0.2em] text-slate-500">
-              {connectedIds.size - 1} Connected{' '}
-              {connectedIds.size - 1 === 1 ? 'Star' : 'Stars'}
-            </div>
-          </div>
+          </aside>
         </div>
 
-        {/* 5. Closing Statement */}
-        <p
-          className={`mt-14 text-center font-display text-lg font-medium tracking-[-0.01em] text-slate-300 sm:mt-16 sm:text-xl transition-all delay-300 duration-700 ${
+        {/* Closing Statement & Subtle Transition to Phase 4 */}
+        <div
+          className={`mt-16 border-t border-white/[0.06] pt-14 text-center sm:mt-20 sm:pt-16 transition-all delay-200 duration-700 ${
             revealed ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
         >
-          &ldquo;The universe of technology is always expanding.{' '}
-          <span className="bg-gradient-to-r from-orbit-blue to-orbit-violet bg-clip-text font-semibold text-transparent">
-            So am I.
-          </span>
-          &rdquo;
-        </p>
+          <p className="font-display text-xl font-bold tracking-[-0.02em] text-white sm:text-2xl lg:text-3xl">
+            THE UNIVERSE OF TECHNOLOGY IS ALWAYS EXPANDING.
+          </p>
+          <p className="mt-1 bg-gradient-to-r from-orbit-blue via-sky-200 to-orbit-violet bg-clip-text font-display text-xl font-extrabold tracking-[-0.02em] text-transparent sm:text-2xl lg:text-3xl">
+            SO AM I.
+          </p>
+          <p className="mx-auto mt-4 max-w-md text-sm text-slate-400">
+            Every skill is another beginning. Every project is another
+            destination.
+          </p>
+
+          <div className="mt-10 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
+            <div className="h-8 w-px bg-gradient-to-b from-orbit-blue/60 to-orbit-violet/20" />
+            <span>04 / Project Universe</span>
+          </div>
+        </div>
       </div>
     </section>
   );

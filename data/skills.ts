@@ -5,7 +5,7 @@ export type SkillCategoryId =
   | 'databases'
   | 'tools';
 
-export type LearningStatus = 'Working with' | 'Learning' | 'Exploring';
+export type LearningStatus = 'Working with' | 'Currently Learning' | 'Exploring';
 
 export interface SkillCategory {
   id: SkillCategoryId;
@@ -50,16 +50,16 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   },
   {
     id: 'frontend',
-    label: 'Frontend & Web Development',
-    shortLabel: 'Frontend & Web',
+    label: 'Web Development',
+    shortLabel: 'Web Development',
     accent: '#38BDF8',
     description: 'Modern web technologies for responsive, interactive user interfaces.',
     labelPos: { x: 500, y: 120 },
   },
   {
     id: 'ai-ml',
-    label: 'AI & Machine Learning',
-    shortLabel: 'AI & ML',
+    label: 'AI & Data',
+    shortLabel: 'AI & Data',
     accent: '#8B5CF6',
     description: 'Intelligent systems, data analysis, and applied machine learning concepts.',
     labelPos: { x: 825, y: 82 },
@@ -75,7 +75,7 @@ export const SKILL_CATEGORIES: SkillCategory[] = [
   {
     id: 'tools',
     label: 'Tools & Development',
-    shortLabel: 'Tools & 3D',
+    shortLabel: 'Tools',
     accent: '#A78BFA',
     description: 'Version control, editor workflows, and real-time 3D web tooling.',
     labelPos: { x: 760, y: 372 },
@@ -99,8 +99,8 @@ export const SKILL_NODES: SkillNode[] = [
     id: 'cpp',
     name: 'C++',
     category: 'languages',
-    status: 'Working with',
-    description: 'Primary language for practicing data structures, algorithms, and competitive programming.',
+    status: 'Currently Learning',
+    description: 'Exploring object-oriented programming, problem-solving and data structures through hands-on practice.',
     x: 196,
     y: 128,
     size: 8.5,
@@ -167,7 +167,7 @@ export const SKILL_NODES: SkillNode[] = [
     id: 'nextjs',
     name: 'Next.js',
     category: 'frontend',
-    status: 'Learning',
+    status: 'Currently Learning',
     description: 'React framework for production routing, optimization, and modern web apps.',
     x: 598,
     y: 204,
@@ -178,7 +178,7 @@ export const SKILL_NODES: SkillNode[] = [
     id: 'typescript',
     name: 'TypeScript',
     category: 'frontend',
-    status: 'Learning',
+    status: 'Currently Learning',
     description: 'Statically typed JavaScript for safer, more maintainable application code.',
     x: 582,
     y: 308,
@@ -202,7 +202,7 @@ export const SKILL_NODES: SkillNode[] = [
     id: 'ml',
     name: 'Machine Learning',
     category: 'ai-ml',
-    status: 'Learning',
+    status: 'Currently Learning',
     description: 'Studying core algorithms, model fundamentals, and real-world data workflows.',
     x: 874,
     y: 196,
@@ -226,7 +226,7 @@ export const SKILL_NODES: SkillNode[] = [
     id: 'mysql',
     name: 'MySQL',
     category: 'databases',
-    status: 'Learning',
+    status: 'Currently Learning',
     description: 'Relational database fundamentals, structured schemas, and SQL querying.',
     x: 186,
     y: 462,

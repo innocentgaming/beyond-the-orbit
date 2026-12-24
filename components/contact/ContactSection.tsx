@@ -107,7 +107,7 @@ export function ContactSection() {
     <section
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#03040A] pb-16 pt-24 sm:pt-28 lg:pt-32"
+      className="relative z-20 w-full overflow-hidden bg-gradient-to-b from-[#03040A]/45 via-[#03040A]/62 to-[#03040A]/80 pb-16 pt-24 sm:pt-28 lg:pt-32"
     >
       {/* Orbital space-station backdrop & closing saffron ring */}
       <div

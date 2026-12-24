@@ -173,21 +173,47 @@ function AstronautFallback({ message }: { message?: string }) {
 
 function CameraRig({ isMobile, reducedMotion }: { isMobile: boolean; reducedMotion: boolean }) {
   const { camera } = useThree();
-  const baseZ = isMobile ? 6.2 : 5.65;
+  const scrollSmooth = useRef(0);
+
+  const { posCurve, lookCurve } = useMemo(() => {
+    // 6-chapter smooth camera journey:
+    // 01 Hero -> 02 About (past astronaut toward Moon) -> 03 Skills (starfield)
+    // 04 Projects (orbital plane) -> 05 Achievements (saffron arc) -> 06 Contact (pull back)
+    const pScale = isMobile ? 0.45 : 1;
+    const pos = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 0.12, isMobile ? 6.2 : 5.65),
+      new THREE.Vector3(1.1 * pScale, 0.35, isMobile ? 6.5 : 4.95),
+      new THREE.Vector3(-0.9 * pScale, 0.85, isMobile ? 7.8 : 7.2),
+      new THREE.Vector3(1.25 * pScale, -0.3, isMobile ? 7.4 : 6.4),
+      new THREE.Vector3(-0.65 * pScale, -0.65, isMobile ? 8.1 : 7.6),
+      new THREE.Vector3(0.0, 0.05, isMobile ? 9.4 : 9.1),
+    ]);
+    const look = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(isMobile ? 0 : 0.72, isMobile ? 0.1 : -0.25, -1.6),
+      new THREE.Vector3(isMobile ? 0 : 0.35, 0.25, -2.4),
+      new THREE.Vector3(-0.2 * pScale, 0.35, -3.2),
+      new THREE.Vector3(0.35 * pScale, -0.25, -2.2),
+      new THREE.Vector3(-0.15 * pScale, -0.4, -2.5),
+      new THREE.Vector3(0.0, -0.1, -1.8),
+    ]);
+    return { posCurve: pos, lookCurve: look };
+  }, [isMobile]);
+
+  const targetPos = useMemo(() => new THREE.Vector3(), []);
+  const targetLook = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((_, delta) => {
     const d = Math.min(delta, 0.05);
-    const maxScroll = Math.max(1, window.innerHeight * 0.9);
-    const scrollT = reducedMotion ? 0 : Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    const totalScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const rawT = reducedMotion ? 0 : Math.min(1, Math.max(0, window.scrollY / totalScroll));
 
-    const targetX = THREE.MathUtils.lerp(0, 0.55, scrollT);
-    const targetY = THREE.MathUtils.lerp(0.12, -0.42, scrollT);
-    const targetZ = baseZ + scrollT * 1.15;
+    // Weighted smooth easing between chapters with zero scroll locking
+    scrollSmooth.current = THREE.MathUtils.lerp(scrollSmooth.current, rawT, d * 2.8);
+    posCurve.getPointAt(scrollSmooth.current, targetPos);
+    lookCurve.getPointAt(scrollSmooth.current, targetLook);
 
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, d * 2.2);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, d * 2.2);
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, d * 2.2);
-    camera.lookAt(isMobile ? 0 : 0.72, isMobile ? 0.1 : -0.25, -1.6);
+    camera.position.lerp(targetPos, d * 3.2);
+    camera.lookAt(targetLook);
   });
 
   // Mouse camera sway strictly capped at 3 degrees
@@ -392,29 +418,16 @@ export function HeroAstronautScene({
     const onMq = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mq.addEventListener('change', onMq);
 
-    // Pause rendering when tab is hidden or hero scrolls off screen
-    let isHeroVisible = true;
-    const syncActive = () => setActive(!document.hidden && isHeroVisible);
+    // Pause rendering only when the browser tab is hidden so the 3D journey
+    // stays alive continuously across all 6 chapters.
+    const syncActive = () => setActive(!document.hidden);
+    syncActive();
     document.addEventListener('visibilitychange', syncActive);
-
-    const heroEl = document.getElementById('hero');
-    let io: IntersectionObserver | null = null;
-    if (heroEl) {
-      io = new IntersectionObserver(
-        ([entry]) => {
-          isHeroVisible = entry.isIntersecting;
-          syncActive();
-        },
-        { threshold: 0.01 }
-      );
-      io.observe(heroEl);
-    }
 
     return () => {
       window.removeEventListener('resize', onResize);
       mq.removeEventListener('change', onMq);
       document.removeEventListener('visibilitychange', syncActive);
-      io?.disconnect();
     };
   }, []);
 

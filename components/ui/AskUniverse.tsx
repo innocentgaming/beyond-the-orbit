@@ -24,9 +24,9 @@ const ROUTES: RouteMatch[] = [
     summary: 'Jump to Skills Constellation — 5 technology clusters and 18 nodes.',
   },
   {
-    label: 'FIT-FEST',
+    label: 'Achievements',
     href: '#achievements',
-    keywords: ['fit-fest', 'fitfest', 'award', 'prize', 'winner', 'achievement', 'milestone', 'club', 'csi', 'ar/vr', 'hackathon', '7000'],
+    keywords: ['achievements', 'achievement', 'fit-fest', 'fitfest', 'award', 'prize', 'winner', 'milestone', 'club', 'csi', 'ar/vr', 'hackathon', '7000'],
     summary: 'Jump to Achievements — FIT-FEST 2026 First Prize (MediLink CARE, ₹7,000, Flora Institute of Technology).',
   },
   {
@@ -68,10 +68,15 @@ export function AskUniverse() {
 
     if (match) {
       setResult({ found: true, message: match.summary, route: match });
+      if (!match.download) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const target = document.querySelector(match.href);
+        target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+      }
     } else {
       setResult({
         found: false,
-        message: 'No exact match found. Try one of the topics: Projects, Skills, FIT-FEST, Resume, or Contact.',
+        message: 'No exact match found. Try one of the topics: Projects, Skills, Achievements, Resume, or Contact.',
       });
     }
   };
@@ -87,8 +92,9 @@ export function AskUniverse() {
     if (route.download) {
       window.open(route.href, '_blank', 'noopener,noreferrer');
     } else {
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const target = document.querySelector(route.href);
-      target?.scrollIntoView({ behavior: 'smooth' });
+      target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     }
   };
 
@@ -97,12 +103,12 @@ export function AskUniverse() {
       {open && (
         <div
           role="dialog"
-          aria-label="Ask my universe navigator"
+          aria-label="What do you want to explore?"
           className="w-[calc(100vw-2.5rem)] max-w-xs rounded-2xl border border-white/[0.14] bg-[#060812]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.75)] backdrop-blur-xl"
         >
           <div className="flex items-center justify-between">
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#FF9F45]">
-              Ask my universe
+              What do you want to explore?
             </p>
             <button
               type="button"
@@ -119,7 +125,7 @@ export function AskUniverse() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search projects, skills, resume..."
+              placeholder="Try Projects, Skills, Achievements..."
               aria-label="Search portfolio sections"
               className="min-w-0 flex-1 rounded-xl border border-white/[0.12] bg-[#03040A] px-3 py-2 text-xs text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#FF9F45] focus:outline-none"
             />
@@ -171,7 +177,7 @@ export function AskUniverse() {
         className="inline-flex items-center gap-2 rounded-full border border-[#FF9F45]/40 bg-[#03040A]/85 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#F4F1EA] backdrop-blur-md transition hover:border-[#FF9F45] hover:text-[#FF9F45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]"
       >
         <span className="h-1.5 w-1.5 rounded-full bg-[#FF9F45]" aria-hidden="true" />
-        <span>Ask my universe</span>
+        <span>Explore</span>
       </button>
     </div>
   );

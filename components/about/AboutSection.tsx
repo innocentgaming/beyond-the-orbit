@@ -121,7 +121,7 @@ export function AboutSection() {
       id="about"
       ref={sectionRef}
       aria-labelledby="about-heading"
-      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#050816] py-24 sm:py-28 lg:py-32"
+      className="relative z-20 w-full overflow-hidden bg-gradient-to-b from-[#03040A]/25 via-[#03040A]/62 to-[#03040A]/45 py-24 sm:py-28 lg:py-32"
     >
       {/* Subtle cosmic ambient lighting & drifting stars */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">

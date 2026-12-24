@@ -1,8 +1,16 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { HeroIntroOverlay } from './HeroIntroOverlay';
+import {
+  getSavedSoundPref,
+  getSavedVolume,
+  pauseAmbientMusic,
+  setSavedSoundPref,
+  setSavedVolume,
+  startAmbientMusic,
+} from '@/lib/sound';
 
 const HeroAstronautScene = dynamic(
   () =>
@@ -17,104 +25,178 @@ const HeroAstronautScene = dynamic(
 
 export function HeroExperience() {
   const [progress, setProgress] = useState(0);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const audioGainRef = useRef<GainNode | null>(null);
   const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(0.24);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [recruiterMode, setRecruiterMode] = useState(false);
+
+  useEffect(() => {
+    const pref = getSavedSoundPref();
+    if (pref === 'on') {
+      setMuted(false);
+    }
+    setVolume(getSavedVolume());
+    if (window.localStorage.getItem('bto_recruiter_mode') === '1') {
+      setRecruiterMode(true);
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        pauseAmbientMusic(false);
+      } else if (getSavedSoundPref() === 'on') {
+        startAmbientMusic();
+      }
+    };
+    const onShortcutToggle = () => {
+      setMuted((prev) => {
+        const nextMuted = !prev;
+        setSavedSoundPref(!nextMuted);
+        if (nextMuted) pauseAmbientMusic(true);
+        else startAmbientMusic();
+        return nextMuted;
+      });
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('bto:toggle-sound', onShortcutToggle);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('bto:toggle-sound', onShortcutToggle);
+      pauseAmbientMusic(false);
+    };
+  }, []);
 
   const handleLoadProgress = useCallback((pct: number) => {
     setProgress((prev) => (pct > prev ? pct : prev));
   }, []);
 
-  const startAmbientSound = useCallback(() => {
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (!AudioCtx) return;
-
-      if (!audioCtxRef.current) {
-        const ctx = new AudioCtx();
-        const master = ctx.createGain();
-        master.gain.value = 0.0001;
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 250;
-        filter.connect(master);
-        master.connect(ctx.destination);
-
-        for (const freq of [55, 82.41, 110]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'sine';
-          osc.frequency.value = freq;
-          const g = ctx.createGain();
-          g.gain.value = freq === 55 ? 0.45 : 0.2;
-          osc.connect(g);
-          g.connect(filter);
-          osc.start();
-        }
-        audioCtxRef.current = ctx;
-        audioGainRef.current = master;
-      }
-
-      const ctx = audioCtxRef.current;
-      const gain = audioGainRef.current;
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-      if (gain) {
-        gain.gain.cancelScheduledValues(ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.055, ctx.currentTime + 1.2);
-      }
-      setMuted(false);
-    } catch {
-      setMuted(true);
-    }
-  }, []);
-
   const toggleMute = () => {
     if (muted) {
-      startAmbientSound();
+      setSavedSoundPref(true);
+      setMuted(false);
+      startAmbientMusic();
     } else {
-      const ctx = audioCtxRef.current;
-      const gain = audioGainRef.current;
-      if (ctx && gain) {
-        gain.gain.cancelScheduledValues(ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
-      }
+      setSavedSoundPref(false);
       setMuted(true);
+      pauseAmbientMusic(true);
     }
   };
 
-  const handleEnter = useCallback(
-    (withSound: boolean) => {
-      if (withSound) startAmbientSound();
-    },
-    [startAmbientSound]
-  );
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const next = Number(e.target.value);
+    setVolume(next);
+    setSavedVolume(next);
+    if (next > 0 && muted) {
+      setSavedSoundPref(true);
+      setMuted(false);
+      startAmbientMusic();
+    } else if (next === 0 && !muted) {
+      setSavedSoundPref(false);
+      setMuted(true);
+      pauseAmbientMusic(false);
+    }
+  };
+
+  const handleEnter = useCallback((withSound: boolean) => {
+    setSavedSoundPref(withSound);
+    if (withSound) {
+      setMuted(false);
+      startAmbientMusic();
+    } else {
+      setMuted(true);
+      pauseAmbientMusic(false);
+    }
+  }, []);
+
+  const toggleRecruiterMode = () => {
+    setRecruiterMode((prev) => {
+      const next = !prev;
+      window.localStorage.setItem('bto_recruiter_mode', next ? '1' : '0');
+      window.dispatchEvent(new CustomEvent('bto:recruiter-mode', { detail: next }));
+      return next;
+    });
+  };
 
   return (
     <>
       <HeroIntroOverlay progress={progress} onEnter={handleEnter} />
-      <HeroAstronautScene onLoadProgress={handleLoadProgress} />
-
-      {/* Hero mute/sound toggle */}
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-pressed={!muted}
-        aria-label={muted ? 'Unmute ambient space audio' : 'Mute ambient space audio'}
-        data-cursor="button"
-        data-cursor-label={muted ? 'SOUND' : 'MUTE'}
-        className="fixed bottom-5 left-5 z-30 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#03040A]/80 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#F4F1EA]/85 backdrop-blur-md transition hover:border-[#FF9F45]/60 hover:text-[#FF9F45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]"
-      >
-        <span
+      {recruiterMode ? (
+        <div
           aria-hidden="true"
-          className={`h-1.5 w-1.5 rounded-full transition ${
-            muted ? 'bg-slate-500' : 'bg-[#FF9F45] shadow-[0_0_8px_#FF9F45]'
-          }`}
+          className="h-full w-full bg-[radial-gradient(ellipse_at_75%_35%,rgba(127,180,255,0.12),transparent_55%),radial-gradient(ellipse_at_25%_75%,rgba(255,159,69,0.08),transparent_55%),#03040A]"
         />
-        <span>{muted ? 'Audio Off' : 'Audio On'}</span>
-      </button>
+      ) : (
+        <HeroAstronautScene onLoadProgress={handleLoadProgress} />
+      )}
+
+      {/* Persistent audio & recruiter mode controls visible on every section */}
+      <div className="fixed bottom-5 left-5 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleRecruiterMode}
+          aria-pressed={recruiterMode}
+          aria-label={recruiterMode ? 'Switch back to 3D mode' : 'Enable fast Recruiter mode without 3D'}
+          className={`rounded-full border px-3 py-2 font-mono text-[10px] uppercase tracking-[0.16em] backdrop-blur-md transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45] ${
+            recruiterMode
+              ? 'border-[#FF9F45]/70 bg-[#FF9F45]/15 text-[#FF9F45]'
+              : 'border-white/[0.12] bg-[#03040A]/85 text-slate-300 hover:border-[#FF9F45]/60 hover:text-[#FF9F45]'
+          }`}
+        >
+          {recruiterMode ? '3D Off' : 'No 3D'}
+        </button>
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-pressed={!muted}
+          aria-label={muted ? 'Unmute ambient space music' : 'Mute ambient space music'}
+          data-cursor="button"
+          data-cursor-label={muted ? 'SOUND' : 'MUTE'}
+          className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#03040A]/85 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#F4F1EA]/90 backdrop-blur-md transition hover:border-[#FF9F45]/60 hover:text-[#FF9F45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]"
+        >
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full transition ${
+              muted ? 'bg-slate-500' : 'bg-[#FF9F45] shadow-[0_0_8px_#FF9F45]'
+            }`}
+          />
+          <span>{muted ? 'Audio Off' : 'Audio On'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPanelOpen((o) => !o)}
+          aria-expanded={panelOpen}
+          aria-label="Adjust ambient audio volume"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.12] bg-[#03040A]/85 font-mono text-[11px] text-slate-300 backdrop-blur-md transition hover:border-[#FF9F45]/60 hover:text-[#FF9F45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]"
+        >
+          {panelOpen ? '×' : '≡'}
+        </button>
+
+        {panelOpen && (
+          <div className="flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-[#03040A]/90 px-3.5 py-2 backdrop-blur-md">
+            <label
+              htmlFor="bto-volume-slider"
+              className="font-mono text-[9px] uppercase tracking-[0.18em] text-slate-400"
+            >
+              Vol
+            </label>
+            <input
+              id="bto-volume-slider"
+              type="range"
+              min={0}
+              max={1}
+              step={0.02}
+              value={muted ? 0 : volume}
+              onChange={handleVolumeChange}
+              aria-label="Ambient music volume"
+              className="h-1 w-20 cursor-pointer accent-[#FF9F45]"
+            />
+            <span className="w-7 text-right font-mono text-[9px] tabular-nums text-slate-300">
+              {Math.round((muted ? 0 : volume) * 100)}%
+            </span>
+          </div>
+        )}
+      </div>
     </>
   );
 }

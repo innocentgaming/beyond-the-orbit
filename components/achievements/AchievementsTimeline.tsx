@@ -71,7 +71,7 @@ export function AchievementsTimeline() {
       id="achievements"
       ref={sectionRef}
       aria-labelledby="achievements-heading"
-      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#03040A] py-24 sm:py-28 lg:py-32"
+      className="relative z-20 w-full overflow-hidden bg-gradient-to-b from-[#03040A]/45 via-[#03040A]/65 to-[#03040A]/45 py-24 sm:py-28 lg:py-32"
     >
       {/* Subtle warm saffron & cool blue ambient depth */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">

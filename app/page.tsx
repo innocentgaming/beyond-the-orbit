@@ -7,6 +7,7 @@ import { ContactSection } from '@/components/contact/ContactSection';
 import { SaffronOrbitLine } from '@/components/ui/SaffronOrbitLine';
 import { ProjectIndexButton } from '@/components/projects/ProjectIndexOverlay';
 import { AskUniverse } from '@/components/ui/AskUniverse';
+import { KeyboardShortcuts } from '@/components/ui/KeyboardShortcuts';
 
 export default function HomePage() {
   return (
@@ -165,6 +166,9 @@ export default function HomePage() {
 
       {/* Local keyword navigator ("Ask my universe") */}
       <AskUniverse />
+
+      {/* Keyboard shortcuts & Easter egg */}
+      <KeyboardShortcuts />
 
       {/* Phase 5 — Achievements & Experience Comet-Trail Timeline */}
       <AchievementsTimeline />

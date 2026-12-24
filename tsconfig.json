@@ -41,7 +41,6 @@
     "components/header",
     "components/hero",
     "components/nav-link",
-    "components/projects",
     "components/timeline",
     "components/three-d/ThreeDScene.tsx",
     "components/three-d/ThreeDUniverse.tsx"

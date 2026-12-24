@@ -2,6 +2,9 @@ import dynamic from 'next/dynamic';
 import { AboutSection } from '@/components/about/AboutSection';
 import { SkillsConstellation } from '@/components/skills/SkillsConstellation';
 import { ProjectsUniverse } from '@/components/projects/ProjectsUniverse';
+import { AchievementsTimeline } from '@/components/achievements/AchievementsTimeline';
+import { ContactSection } from '@/components/contact/ContactSection';
+import { SaffronOrbitLine } from '@/components/ui/SaffronOrbitLine';
 
 const HeroAstronautScene = dynamic(
   () =>
@@ -118,9 +121,7 @@ export default function HomePage() {
 
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5 lg:justify-start">
             <a
-              href="https://www.linkedin.com/in/aditya-yadav-cse17/"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="#about"
               draggable={false}
               data-magnetic
               data-cursor="cta"
@@ -137,9 +138,7 @@ export default function HomePage() {
             </a>
 
             <a
-              href="https://github.com/innocentgaming"
-              target="_blank"
-              rel="noopener noreferrer"
+              href="#projects"
               draggable={false}
               data-magnetic
               data-cursor="cta"
@@ -176,6 +175,15 @@ export default function HomePage() {
 
       {/* Phase 4 — Project Universe Section */}
       <ProjectsUniverse />
+
+      {/* Signature scroll-driven saffron orbit line & chapter progress */}
+      <SaffronOrbitLine />
+
+      {/* Phase 5 — Achievements & Experience Comet-Trail Timeline */}
+      <AchievementsTimeline />
+
+      {/* Phase 6 — Contact Signal Section */}
+      <ContactSection />
     </div>
   );
 }

@@ -47,6 +47,8 @@ export function ProjectCaseStudyModal({
   if (!project) return null;
 
   const currentIndex = allProjects.findIndex((p) => p.id === project.id);
+  const prevProject =
+    allProjects[(currentIndex - 1 + allProjects.length) % allProjects.length];
   const nextProject = allProjects[(currentIndex + 1) % allProjects.length];
 
   return (
@@ -187,24 +189,31 @@ export function ProjectCaseStudyModal({
             </div>
           </div>
 
-          {/* 07. Next Project */}
+          {/* 07. Prev / Next Project Navigation */}
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.08] pt-6">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-500">
-                07. Next Project
-              </p>
-              <p className="mt-1 font-display text-lg font-bold text-white">
-                {nextProject.number} — {nextProject.title}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={() => onSelectProject(prevProject)}
+              data-cursor="project"
+              data-cursor-label="PREV"
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.03] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-slate-200 transition hover:border-orbit-blue/50 hover:bg-orbit-blue/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue"
+            >
+              <span aria-hidden="true">←</span>
+              <span>
+                {prevProject.number} · {prevProject.title}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => onSelectProject(nextProject)}
               data-cursor="project"
-              data-cursor-label="VIEW PROJECT"
+              data-cursor-label="NEXT"
               className="inline-flex items-center gap-2 rounded-full border border-orbit-blue/40 bg-orbit-blue/[0.08] px-5 py-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-sky-200 transition hover:border-orbit-blue hover:bg-orbit-blue/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue"
             >
-              <span>Next Discovery</span>
+              <span>
+                {nextProject.number} · {nextProject.title}
+              </span>
               <span aria-hidden="true">→</span>
             </button>
           </div>

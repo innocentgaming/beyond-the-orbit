@@ -10,23 +10,49 @@ import {
 import { ProjectVisual } from './ProjectVisual';
 import { ProjectCaseStudyModal } from './ProjectCaseStudyModal';
 
+// Ordered planet positions along the saffron orbital curve (SVG viewBox 1000x360)
+const PLANET_LAYOUT: Record<
+  ProjectItem['id'],
+  { x: number; y: number; r: number; ring?: boolean }
+> = {
+  'medilink-care': { x: 120, y: 205, r: 42, ring: true },
+  'medistock-ai': { x: 258, y: 124, r: 30 },
+  'scamshield-ai': { x: 386, y: 226, r: 26 },
+  'breathesmart-ai': { x: 512, y: 108, r: 24 },
+  ecotrack: { x: 642, y: 214, r: 25 },
+  stadiumgpt: { x: 768, y: 122, r: 27 },
+  'clarity-legal-ai': { x: 892, y: 206, r: 26 },
+};
+
+const ORBIT_PATH =
+  'M 40 245 C 145 190, 210 112, 258 124 C 318 140, 340 238, 386 226 C 446 210, 464 98, 512 108 C 570 120, 592 224, 642 214 C 700 202, 720 110, 768 122 C 824 136, 845 218, 965 182';
+
 export function ProjectsUniverse() {
   const sectionRef = useRef<HTMLElement>(null);
+  const flyTimerRef = useRef<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [viewMode, setViewMode] = useState<'orbit' | 'list'>('orbit');
   const [activeFilter, setActiveFilter] = useState<ProjectFilterId>('all');
-  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [flyingToId, setFlyingToId] = useState<string | null>(null);
   const [caseStudyProject, setCaseStudyProject] = useState<ProjectItem | null>(null);
-
-  const featuredProjects = useMemo(
-    () => PROJECTS.filter((p) => p.featured),
-    []
-  );
-  const activeFeatured = featuredProjects[featuredIndex] ?? PROJECTS[0];
 
   const filteredProjects = useMemo(() => {
     if (activeFilter === 'all') return PROJECTS;
     return PROJECTS.filter((p) => p.filters.includes(activeFilter));
   }, [activeFilter]);
+
+  const filteredIds = useMemo(
+    () => new Set(filteredProjects.map((p) => p.id)),
+    [filteredProjects]
+  );
+
+  const activePreview = useMemo(() => {
+    if (hoveredId) {
+      return PROJECTS.find((p) => p.id === hoveredId) ?? PROJECTS[0];
+    }
+    return filteredProjects[0] ?? PROJECTS[0];
+  }, [hoveredId, filteredProjects]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -48,375 +74,505 @@ export function ProjectsUniverse() {
       { threshold: 0.06 }
     );
     observer.observe(section);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (flyTimerRef.current !== null) window.clearTimeout(flyTimerRef.current);
+    };
   }, []);
 
-  const handleNextFeatured = () => {
-    setFeaturedIndex((prev) => (prev + 1) % featuredProjects.length);
+  const handlePlanetSelect = (project: ProjectItem) => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setCaseStudyProject(project);
+      return;
+    }
+
+    if (flyTimerRef.current !== null) window.clearTimeout(flyTimerRef.current);
+    setFlyingToId(project.id);
+    flyTimerRef.current = window.setTimeout(() => {
+      setCaseStudyProject(project);
+      setFlyingToId(null);
+    }, 360);
   };
+
+  // Weighted zoom-in transform toward the clicked planet
+  const orbitTransform = useMemo(() => {
+    if (!flyingToId) return 'translate3d(0, 0, 0) scale(1)';
+    const layout = PLANET_LAYOUT[flyingToId];
+    if (!layout) return 'translate3d(0, 0, 0) scale(1)';
+    const dx = ((500 - layout.x) / 1000) * 65;
+    const dy = ((180 - layout.y) / 360) * 45;
+    return `translate3d(${dx.toFixed(1)}%, ${dy.toFixed(1)}%, 0) scale(1.48)`;
+  }, [flyingToId]);
 
   return (
     <section
       id="projects"
       ref={sectionRef}
       aria-labelledby="projects-heading"
-      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#050816] py-24 sm:py-28 lg:py-32"
+      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#03040A] py-24 sm:py-28 lg:py-32"
     >
-      {/* Subtle cosmic nebula atmosphere */}
+      {/* Subtle orbital ambient glow */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        <div className="absolute -right-40 top-24 h-[480px] w-[480px] rounded-full bg-orbit-blue/[0.06] blur-[140px]" />
-        <div className="absolute -left-40 bottom-32 h-[500px] w-[500px] rounded-full bg-orbit-violet/[0.075] blur-[150px]" />
+        <div className="absolute -left-32 top-24 h-[420px] w-[420px] rounded-full bg-[#FF9F45]/[0.05] blur-[150px]" />
+        <div className="absolute -right-32 bottom-20 h-[440px] w-[440px] rounded-full bg-[#7FB4FF]/[0.055] blur-[150px]" />
       </div>
 
       <div className="relative z-10 mx-auto max-w-7xl px-6 sm:px-10">
-        {/* Stage 1 — Editorial Introduction */}
+        {/* Editorial Introduction */}
         <div
           className={`flex flex-wrap items-end justify-between gap-6 border-b border-white/[0.08] pb-8 transition-all duration-700 ${
             revealed ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
           }`}
         >
           <div className="max-w-2xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-orbit-blue/90">
+            <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-[#FF9F45]">
               04 / PROJECT UNIVERSE
             </p>
             <h2
               id="projects-heading"
-              className="mt-2 font-display text-3xl font-extrabold leading-[0.98] tracking-[-0.03em] text-white sm:text-4xl lg:text-6xl"
+              className="mt-2 font-display text-3xl font-extrabold leading-[0.98] tracking-[-0.03em] text-[#F4F1EA] sm:text-4xl lg:text-6xl"
             >
               TURNING IDEAS
-              <span className="block bg-gradient-to-r from-orbit-blue via-sky-200 to-orbit-violet bg-clip-text text-transparent">
-                INTO REALITY.
-              </span>
+              <span className="block text-[#FF9F45]">INTO REALITY.</span>
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-slate-400 sm:text-[15px]">
-              A collection of experiments, innovations and real-world solutions
-              built through curiosity, creativity and code.
+            <p className="mt-4 text-sm leading-relaxed text-[#F4F1EA]/85 sm:text-[15px]">
+              &ldquo;I don&apos;t just study the universe. I build small worlds
+              in it.&rdquo;
             </p>
           </div>
 
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-orbit-blue shadow-[0_0_8px_#48C6FF]" />
-            <span>{PROJECTS.length} Deployed Discoveries</span>
+          {/* Recruiter View Toggle */}
+          <div
+            role="group"
+            aria-label="Project view mode"
+            className="inline-flex rounded-full border border-white/[0.12] bg-white/[0.03] p-1 font-mono text-[10px] uppercase tracking-[0.18em]"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('orbit')}
+              data-cursor="button"
+              data-cursor-label="EXPLORE"
+              className={`rounded-full px-4 py-1.5 transition ${
+                viewMode === 'orbit'
+                  ? 'bg-[#FF9F45] font-semibold text-[#03040A]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Orbit View
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              data-cursor="button"
+              data-cursor-label="LIST"
+              className={`rounded-full px-4 py-1.5 transition ${
+                viewMode === 'list'
+                  ? 'bg-[#FF9F45] font-semibold text-[#03040A]'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              Plain List
+            </button>
           </div>
         </div>
 
-        {/* Stage 2 — Featured Projects Spotlight (MediLink CARE #1, MediStock AI #2) */}
+        {/* Category Filters */}
         <div
-          className={`mt-12 transition-all delay-100 duration-700 ${
-            revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
-          }`}
+          role="tablist"
+          aria-label="Filter projects by category"
+          className="mt-7 flex flex-wrap items-center gap-2"
         >
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.26em] text-orbit-blue/85">
-              <span>/ Featured Discovery</span>
-              <span className="text-slate-600">·</span>
-              <span className="text-slate-300">
-                0{featuredIndex + 1} / 0{featuredProjects.length}
-              </span>
+          {PROJECT_FILTERS.map((filter) => {
+            const isActive = activeFilter === filter.id;
+            return (
+              <button
+                key={filter.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                data-cursor="button"
+                data-cursor-label="SELECT"
+                onClick={() => setActiveFilter(filter.id)}
+                className={`rounded-full border px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]/70 ${
+                  isActive
+                    ? 'border-[#FF9F45]/70 bg-[#FF9F45]/15 text-[#F4F1EA]'
+                    : 'border-white/[0.1] text-slate-400 hover:border-white/25 hover:text-[#F4F1EA]'
+                }`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ORBIT VIEW — Seven Planets on the Saffron Orbit Line */}
+        {viewMode === 'orbit' ? (
+          <div
+            className={`mt-10 transition-all duration-700 ${
+              revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
+            }`}
+          >
+            {/* Interactive Planetary Orbit Track (Desktop/Tablet) */}
+            <div
+              data-cursor="scroll"
+              data-cursor-label="EXPLORE"
+              className="relative hidden overflow-hidden rounded-3xl border border-white/[0.08] bg-[#060812] md:block"
+            >
+              <svg
+                viewBox="0 0 1000 360"
+                className="h-auto w-full select-none"
+                role="img"
+                aria-label="Seven project planets along a saffron orbital path"
+                style={{
+                  transform: orbitTransform,
+                  transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <defs>
+                  <filter id="saffronGlow" x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur stdDeviation="5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  {PROJECTS.map((p) => (
+                    <radialGradient key={p.id} id={`planet-${p.id}`} cx="34%" cy="30%" r="72%">
+                      <stop offset="0%" stopColor="#F4F1EA" stopOpacity="0.92" />
+                      <stop offset="32%" stopColor={p.accent} />
+                      <stop offset="86%" stopColor="#0B1026" />
+                      <stop offset="100%" stopColor="#03040A" />
+                    </radialGradient>
+                  ))}
+                </defs>
+
+                {/* Signature glowing saffron orbit line */}
+                <path
+                  d={ORBIT_PATH}
+                  fill="none"
+                  stroke="#FF9F45"
+                  strokeOpacity="0.26"
+                  strokeWidth="6"
+                  filter="url(#saffronGlow)"
+                />
+                <path
+                  d={ORBIT_PATH}
+                  fill="none"
+                  stroke="#FF9F45"
+                  strokeOpacity="0.85"
+                  strokeWidth="1.4"
+                  strokeDasharray="6 6"
+                />
+
+                {/* Seven Project Planets */}
+                {PROJECTS.map((project) => {
+                  const pos = PLANET_LAYOUT[project.id];
+                  const inFilter = filteredIds.has(project.id);
+                  const isHovered = hoveredId === project.id;
+                  const labelAbove = pos.y > 165;
+
+                  return (
+                    <g
+                      key={project.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open case study for ${project.title}`}
+                      data-cursor="project"
+                      data-cursor-label="VIEW PROJECT"
+                      onMouseEnter={() => setHoveredId(project.id)}
+                      onMouseLeave={() => setHoveredId(null)}
+                      onFocus={() => setHoveredId(project.id)}
+                      onBlur={() => setHoveredId(null)}
+                      onClick={() => handlePlanetSelect(project)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handlePlanetSelect(project);
+                        }
+                      }}
+                      className="cursor-pointer outline-none"
+                      opacity={inFilter ? 1 : 0.22}
+                      style={{ transition: 'opacity 0.3s ease' }}
+                    >
+                      {/* Generous hit target */}
+                      <circle cx={pos.x} cy={pos.y} r={pos.r + 18} fill="transparent" />
+
+                      {/* Orbital ring on featured MediLink CARE planet */}
+                      {pos.ring && (
+                        <ellipse
+                          cx={pos.x}
+                          cy={pos.y}
+                          rx={pos.r + 22}
+                          ry="13"
+                          fill="none"
+                          stroke="#FF9F45"
+                          strokeOpacity={isHovered ? 0.95 : 0.58}
+                          strokeWidth="1.5"
+                          transform={`rotate(-18 ${pos.x} ${pos.y})`}
+                        />
+                      )}
+
+                      {/* Subtle atmosphere halo */}
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r={isHovered ? pos.r + 9 : pos.r + 4}
+                        fill={project.id === 'medilink-care' ? '#FF9F45' : project.accent}
+                        opacity={isHovered ? 0.28 : 0.12}
+                        style={{ transition: 'all 0.28s ease' }}
+                      />
+
+                      {/* Planet body */}
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r={isHovered ? pos.r + 2.5 : pos.r}
+                        fill={`url(#planet-${project.id})`}
+                        stroke={isHovered ? '#FF9F45' : 'rgba(244,241,234,0.22)'}
+                        strokeWidth={isHovered ? 1.6 : 0.8}
+                        style={{ transition: 'all 0.28s ease' }}
+                      />
+
+                      {/* Project number */}
+                      <text
+                        x={pos.x}
+                        y={pos.y + 4}
+                        textAnchor="middle"
+                        fill="#03040A"
+                        fontSize={project.id === 'medilink-care' ? '12' : '10'}
+                        fontWeight="700"
+                        fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
+                      >
+                        {project.number}
+                      </text>
+
+                      {/* Planet label */}
+                      <text
+                        x={pos.x}
+                        y={labelAbove ? pos.y - pos.r - 18 : pos.y + pos.r + 24}
+                        textAnchor="middle"
+                        fill={isHovered ? '#FF9F45' : '#F4F1EA'}
+                        fontSize={project.id === 'medilink-care' ? '13.5' : '12'}
+                        fontWeight="600"
+                        fontFamily="var(--font-inter), Inter, system-ui, sans-serif"
+                      >
+                        {project.title}
+                      </text>
+                      {project.achievementBadge && (
+                        <text
+                          x={pos.x}
+                          y={pos.y + pos.r + 22}
+                          textAnchor="middle"
+                          fill="#FF9F45"
+                          fontSize="9"
+                          letterSpacing="1.6"
+                          fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
+                        >
+                          1ST PRIZE · FIT-FEST 2026
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
 
-            <div className="flex items-center gap-2">
-              {featuredProjects.map((fp, idx) => (
+            {/* Mobile Planet List (touch-friendly fallback) */}
+            <div className="space-y-2.5 md:hidden">
+              {filteredProjects.map((project) => (
                 <button
-                  key={fp.id}
+                  key={project.id}
                   type="button"
-                  onClick={() => setFeaturedIndex(idx)}
-                  data-cursor="button"
-                  data-cursor-label="EXPLORE"
-                  className={`rounded-full border px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] transition ${
-                    featuredIndex === idx
-                      ? 'border-orbit-blue/60 bg-orbit-blue/15 text-white'
-                      : 'border-white/10 bg-white/[0.025] text-slate-400 hover:border-white/25 hover:text-slate-200'
-                  }`}
+                  onClick={() => handlePlanetSelect(project)}
+                  className="flex w-full items-center gap-4 rounded-2xl border border-white/[0.1] bg-[#060812] p-4 text-left transition hover:border-[#FF9F45]/50"
                 >
-                  {fp.number} · {fp.title}
+                  <span
+                    aria-hidden="true"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold text-[#03040A]"
+                    style={{
+                      background: `radial-gradient(circle at 35% 30%, #F4F1EA, ${project.accent})`,
+                    }}
+                  >
+                    {project.number}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-sm font-bold text-[#F4F1EA]">
+                      {project.title}
+                    </p>
+                    <p className="truncate font-mono text-[10px] text-slate-400">
+                      {project.achievementBadge || project.categoryLabel}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-[#FF9F45]">→</span>
                 </button>
               ))}
             </div>
-          </div>
 
-          <article className="group grid grid-cols-1 overflow-hidden rounded-3xl border border-white/[0.1] bg-[#0B1026]/70 shadow-[0_28px_90px_rgba(0,0,0,0.55)] backdrop-blur-md transition-colors duration-300 hover:border-orbit-blue/40 lg:grid-cols-[1.15fr_1fr]">
-            {/* Visual side */}
-            <div
-              onClick={() => setCaseStudyProject(activeFeatured)}
-              data-cursor="project"
-              data-cursor-label="OPEN CASE STUDY"
-              className="relative min-h-[260px] cursor-pointer border-b border-white/[0.08] lg:min-h-[380px] lg:border-b-0 lg:border-r"
-            >
-              <ProjectVisual project={activeFeatured} className="h-full w-full" />
-              <div className="pointer-events-none absolute left-5 top-5 z-20 flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-white/15 bg-[#050816]/80 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-slate-200 backdrop-blur-sm">
-                  Project {activeFeatured.number}
-                </span>
-                {activeFeatured.achievementBadge && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-orbit-blue/45 bg-[#050816]/85 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-sky-200 shadow-[0_0_20px_rgba(72,198,255,0.2)] backdrop-blur-sm">
-                    <span className="h-1.5 w-1.5 rounded-full bg-orbit-blue shadow-[0_0_8px_#48C6FF]" />
-                    {activeFeatured.achievementBadge}
-                  </span>
-                )}
+            {/* Selected Planet Summary Strip */}
+            <div className="mt-6 grid grid-cols-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#060812] md:grid-cols-[280px_1fr]">
+              <div className="relative h-40 border-b border-white/[0.08] md:h-auto md:border-b-0 md:border-r">
+                <ProjectVisual project={activePreview} className="h-full w-full" />
               </div>
-            </div>
-
-            {/* Editorial detail side */}
-            <div className="flex flex-col justify-between p-7 sm:p-9 lg:p-10">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-orbit-blue/90">
-                  {activeFeatured.categoryLabel}
-                </p>
-                <h3 className="mt-2.5 font-display text-3xl font-extrabold tracking-[-0.025em] text-white sm:text-[2.3rem]">
-                  {activeFeatured.title}
-                </h3>
-                <p className="mt-1 font-mono text-xs text-slate-400">
-                  {activeFeatured.subtitle}
-                </p>
-
-                <p className="mt-5 text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-                  {activeFeatured.description}
-                </p>
-
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {activeFeatured.techStack.map((tech) => (
-                    <span
-                      key={tech}
-                      className="rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-200"
-                    >
-                      {tech}
+              <div className="flex flex-col justify-between p-6 sm:p-7">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px] uppercase tracking-[0.22em]">
+                    <span className="text-[#FF9F45]">
+                      Planet {activePreview.number}
                     </span>
-                  ))}
+                    <span className="text-slate-600">/</span>
+                    <span className="text-[#7FB4FF]">
+                      {activePreview.categoryLabel}
+                    </span>
+                    {activePreview.achievementBadge && (
+                      <span className="rounded-full border border-[#FF9F45]/45 px-2.5 py-0.5 text-[9px] text-[#FF9F45]">
+                        {activePreview.achievementBadge}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 font-display text-2xl font-bold text-[#F4F1EA]">
+                    {activePreview.title}
+                  </h3>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-300">
+                    {activePreview.description}
+                  </p>
                 </div>
-              </div>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-white/[0.08] pt-6">
-                <button
-                  type="button"
-                  onClick={() => setCaseStudyProject(activeFeatured)}
-                  data-magnetic
-                  data-cursor="project"
-                  data-cursor-label="OPEN CASE STUDY"
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-orbit-blue to-orbit-violet px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-950 shadow-[0_8px_28px_rgba(72,198,255,0.22)] transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue"
-                >
-                  <span>Case Study</span>
-                  <span aria-hidden="true">→</span>
-                </button>
-
-                <a
-                  href={activeFeatured.liveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  data-cursor="cta"
-                  data-cursor-label="LIVE DEMO"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.04] px-5 py-3 font-mono text-[10px] uppercase tracking-[0.18em] text-white transition hover:border-orbit-blue/50 hover:bg-orbit-blue/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue"
-                >
-                  <span>Live Demo</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-
-                {activeFeatured.githubUrl && (
+                <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-white/[0.07] pt-4 font-mono text-[10px] uppercase tracking-[0.18em]">
+                  <button
+                    type="button"
+                    onClick={() => handlePlanetSelect(activePreview)}
+                    data-cursor="project"
+                    data-cursor-label="OPEN CASE STUDY"
+                    className="rounded-full bg-[#FF9F45] px-5 py-2.5 font-semibold text-[#03040A] transition hover:opacity-90"
+                  >
+                    Open Case Study →
+                  </button>
                   <a
-                    href={activeFeatured.githubUrl}
+                    href={activePreview.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     data-cursor="cta"
-                    data-cursor-label="GITHUB"
-                    className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-300 underline underline-offset-4 transition hover:text-orbit-blue focus:outline-none focus-visible:text-orbit-blue"
+                    data-cursor-label="LIVE DEMO"
+                    className="text-[#7FB4FF] transition hover:text-[#F4F1EA]"
                   >
-                    GitHub
+                    Live Demo ↗
                   </a>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleNextFeatured}
-                  data-cursor="button"
-                  data-cursor-label="EXPLORE"
-                  className="ml-auto font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400 transition hover:text-white focus:outline-none focus-visible:text-orbit-blue"
-                >
-                  Next Featured →
-                </button>
+                  {activePreview.githubUrl && (
+                    <a
+                      href={activePreview.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-cursor="cta"
+                      data-cursor-label="GITHUB"
+                      className="text-slate-300 transition hover:text-[#F4F1EA]"
+                    >
+                      GitHub →
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
-          </article>
-        </div>
-
-        {/* Stage 3 — Interactive 7-Project Gallery */}
-        <div
-          className={`mt-20 transition-all delay-150 duration-700 ${
-            revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
-          }`}
-        >
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-orbit-blue/85">
-                / Complete Lineup
-              </p>
-              <h3 className="mt-2 font-display text-2xl font-bold tracking-[-0.025em] text-white sm:text-3xl">
-                Explore All 7 Projects
-              </h3>
-            </div>
           </div>
-
-          {/* Filter pills */}
-          <div
-            role="tablist"
-            aria-label="Filter projects by category"
-            className="mt-6 flex flex-wrap items-center gap-2.5"
-          >
-            {PROJECT_FILTERS.map((filter) => {
-              const isActive = activeFilter === filter.id;
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  data-cursor="button"
-                  data-cursor-label="EXPLORE"
-                  onClick={() => setActiveFilter(filter.id)}
-                  className={`rounded-full border px-4 py-2 font-mono text-[10px] uppercase tracking-[0.18em] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-orbit-blue/60 ${
-                    isActive
-                      ? 'border-orbit-blue/60 bg-orbit-blue/15 text-white shadow-[0_0_20px_rgba(72,198,255,0.18)]'
-                      : 'border-white/[0.1] bg-white/[0.025] text-slate-400 hover:border-white/25 hover:text-slate-200'
-                  }`}
-                >
-                  {filter.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Gallery grid */}
-          {filteredProjects.length > 0 ? (
-            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {filteredProjects.map((project) => (
-                <article
-                  key={project.id}
-                  data-cursor="project"
-                  data-cursor-label="VIEW PROJECT"
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0B1026]/65 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-orbit-blue/40 hover:shadow-[0_20px_60px_rgba(0,0,0,0.5),0_0_24px_rgba(72,198,255,0.1)]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setCaseStudyProject(project)}
-                    aria-label={`Open case study for ${project.title}`}
-                    className="relative h-44 w-full overflow-hidden border-b border-white/[0.08] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orbit-blue"
+        ) : (
+          /* PLAIN LIST VIEW — Clean, fast recruiter index */
+          <div className="mt-8 overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#060812]">
+            <table className="w-full min-w-[680px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-white/[0.08] font-mono text-[10px] uppercase tracking-[0.22em] text-slate-400">
+                  <th className="px-5 py-4 font-medium">#</th>
+                  <th className="px-5 py-4 font-medium">Project</th>
+                  <th className="px-5 py-4 font-medium">Category</th>
+                  <th className="px-5 py-4 font-medium">Verified Stack</th>
+                  <th className="px-5 py-4 font-medium text-right">Links</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-sm">
+                {filteredProjects.map((project) => (
+                  <tr
+                    key={project.id}
+                    className="transition-colors hover:bg-white/[0.025]"
                   >
-                    <ProjectVisual project={project} compact className="h-full w-full" />
-                    <span className="absolute left-3.5 top-3.5 rounded-full border border-white/15 bg-[#050816]/80 px-2.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.2em] text-slate-200">
+                    <td className="px-5 py-4 font-mono text-xs text-[#FF9F45]">
                       {project.number}
-                    </span>
-                    {project.achievementBadge && (
-                      <span className="absolute bottom-3 left-3.5 rounded-full border border-orbit-blue/40 bg-[#050816]/85 px-2.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.16em] text-sky-200">
-                        1st Prize · FIT-FEST 2026
-                      </span>
-                    )}
-                  </button>
-
-                  <div className="flex flex-1 flex-col p-5">
-                    <p className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-orbit-blue/85">
-                      {project.categoryLabel}
-                    </p>
-                    <h4 className="mt-1.5 font-display text-xl font-bold text-white transition-colors group-hover:text-sky-200">
-                      {project.title}
-                    </h4>
-                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-slate-400">
-                      {project.description}
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {project.techStack.slice(0, 4).map((tech) => (
-                        <span
-                          key={tech}
-                          className="rounded-full border border-white/[0.1] bg-white/[0.03] px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-300"
-                        >
-                          {tech}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="mt-auto flex flex-wrap items-center gap-4 border-t border-white/[0.07] pt-4 text-[10px] font-mono uppercase tracking-[0.18em]">
+                    </td>
+                    <td className="px-5 py-4">
                       <button
                         type="button"
                         onClick={() => setCaseStudyProject(project)}
                         data-cursor="project"
                         data-cursor-label="OPEN CASE STUDY"
-                        className="text-sky-300 transition hover:text-white focus:outline-none focus-visible:text-white"
+                        className="text-left font-display font-bold text-[#F4F1EA] transition hover:text-[#FF9F45]"
                       >
-                        Case Study →
+                        {project.title}
                       </button>
-
-                      <a
-                        href={project.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-cursor="cta"
-                        data-cursor-label="LIVE DEMO"
-                        className="text-slate-300 transition hover:text-orbit-blue focus:outline-none focus-visible:text-orbit-blue"
-                      >
-                        Live ↗
-                      </a>
-
-                      {project.githubUrl && (
+                      {project.achievementBadge && (
+                        <p className="mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#FF9F45]">
+                          {project.achievementBadge}
+                        </p>
+                      )}
+                      <p className="mt-1 max-w-md text-xs text-slate-400">
+                        {project.description}
+                      </p>
+                    </td>
+                    <td className="px-5 py-4 font-mono text-xs text-[#7FB4FF]">
+                      {project.categoryLabel}
+                    </td>
+                    <td className="px-5 py-4 font-mono text-[11px] text-slate-300">
+                      {project.techStack.join(' · ')}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-right font-mono text-[10px] uppercase tracking-[0.16em]">
+                      <div className="inline-flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setCaseStudyProject(project)}
+                          className="text-[#FF9F45] hover:underline"
+                        >
+                          Case Study
+                        </button>
                         <a
-                          href={project.githubUrl}
+                          href={project.liveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          data-cursor="cta"
-                          data-cursor-label="GITHUB"
-                          className="ml-auto text-slate-400 transition hover:text-white focus:outline-none focus-visible:text-white"
+                          className="text-[#7FB4FF] hover:underline"
                         >
-                          GitHub
+                          Demo ↗
                         </a>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-8 text-center">
-              <p className="text-sm text-slate-400">
-                No projects match this filter yet.
-              </p>
-              <button
-                type="button"
-                onClick={() => setActiveFilter('all')}
-                className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-orbit-blue underline underline-offset-4"
-              >
-                Show All Projects
-              </button>
-            </div>
-          )}
-        </div>
+                        {project.githubUrl && (
+                          <a
+                            href={project.githubUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-slate-300 hover:text-white hover:underline"
+                          >
+                            GitHub
+                          </a>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-        {/* Stage 5 — Closing Experience & Transition to Sector 05 */}
-        <div
-          className={`mt-24 border-t border-white/[0.06] pt-16 text-center transition-all delay-200 duration-700 ${
-            revealed ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
-          }`}
-        >
-          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-orbit-blue/80">
+        {/* Closing Experience */}
+        <div className="mt-20 border-t border-white/[0.06] pt-14 text-center">
+          <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[#FF9F45]">
             END OF SECTOR / 04
           </p>
-          <p className="mt-4 font-display text-2xl font-bold leading-tight tracking-[-0.025em] text-white sm:text-3xl lg:text-4xl">
-            BEYOND PROJECTS,
-            <span className="block">TOWARDS A BIGGER VISION.</span>
+          <p className="mt-3 font-display text-2xl font-bold tracking-[-0.025em] text-[#F4F1EA] sm:text-3xl">
+            Every project is a new challenge.
           </p>
-          <p className="mt-1 bg-gradient-to-r from-orbit-blue via-sky-200 to-orbit-violet bg-clip-text font-display text-2xl font-extrabold tracking-[-0.025em] text-transparent sm:text-3xl lg:text-4xl">
-            BUILDING THE FUTURE.
-          </p>
-          <p className="mx-auto mt-4 max-w-md text-sm text-slate-400">
-            Every project is a new challenge. Every challenge is an opportunity
-            to create something meaningful.
-          </p>
-
-          <div className="mt-10 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
-            <div className="h-9 w-px bg-gradient-to-b from-orbit-blue/60 to-orbit-violet/20" />
+          <div className="mt-8 inline-flex flex-col items-center gap-2 font-mono text-[10px] uppercase tracking-[0.28em] text-slate-500">
+            <div className="h-8 w-px bg-gradient-to-b from-[#FF9F45]/70 to-transparent" />
             <span>05 / Achievements &amp; Experience</span>
           </div>
         </div>
       </div>
 
-      {/* Stage 4 — Project Case Study Modal */}
+      {/* Case Study Modal */}
       <ProjectCaseStudyModal
         project={caseStudyProject}
         onClose={() => setCaseStudyProject(null)}

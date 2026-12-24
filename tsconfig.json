@@ -34,9 +34,7 @@
   ],
   "exclude": [
     "node_modules",
-    "components/achievements",
     "components/bento",
-    "components/contact",
     "components/footer",
     "components/header",
     "components/hero",

@@ -54,9 +54,9 @@ export function ProjectIndexButton() {
         onClick={() => setOpen(true)}
         data-cursor="button"
         data-cursor-label="INDEX"
-        className="transition-colors hover:text-[#FF9F45] focus:outline-none focus-visible:text-[#FF9F45]"
+        className="whitespace-nowrap transition-colors hover:text-[#FF9F45] focus:outline-none focus-visible:text-[#FF9F45]"
       >
-        Index
+        Project index
       </button>
 
       {open && (

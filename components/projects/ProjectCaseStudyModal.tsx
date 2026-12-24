@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { ProjectItem } from '@/data/projects';
+import { playCaseStudyOpenSound } from '@/lib/sound';
 import { ProjectVisual } from './ProjectVisual';
 
 interface ProjectCaseStudyModalProps {
@@ -21,6 +22,7 @@ export function ProjectCaseStudyModal({
 
   useEffect(() => {
     if (!project) return;
+    playCaseStudyOpenSound();
 
     const prevOverflow = document.body.style.overflow;
     const prevFocus = document.activeElement as HTMLElement | null;
@@ -174,6 +176,38 @@ export function ProjectCaseStudyModal({
               {project.techSourceNote}
             </p>
           </div>
+
+          {/* Features & Learning Outcomes (verified) */}
+          {(project.caseStudy.features?.length || project.caseStudy.learnings) && (
+            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+              {project.caseStudy.features?.length ? (
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-orbit-blue/90">
+                    Key Features
+                  </p>
+                  <ul className="mt-2.5 space-y-1.5 text-sm text-slate-300">
+                    {project.caseStudy.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF9F45]" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {project.caseStudy.learnings ? (
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-orbit-blue/90">
+                    Learning Outcomes
+                  </p>
+                  <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+                    {project.caseStudy.learnings}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* 06. Try It */}
           <div className="mt-8 border-t border-white/[0.08] pt-7">

@@ -42,6 +42,8 @@ export interface ProjectItem {
     challenge: string;
     approach: string;
     solution: string;
+    features?: string[];
+    learnings?: string;
   };
 }
 
@@ -83,6 +85,13 @@ export const PROJECTS: ProjectItem[] = [
         'Designed a unified web platform bringing clinic appointment flows, patient management views, and emergency coordination together inside an accessible interface packaged for quick deployment.',
       solution:
         'Delivers a live coordinated assistance and record engine deployed on Vercel, earning First Prize at FIT-FEST 2026.',
+      features: [
+        'Clinic appointment booking flow',
+        'Patient management overview',
+        'Emergency coordination interface',
+      ],
+      learnings:
+        'Strengthened rapid prototyping under hackathon constraints and coordinating healthcare workflows inside a single web interface.',
     },
   },
   {
@@ -110,6 +119,13 @@ export const PROJECTS: ProjectItem[] = [
         'Structured MediStock AI around healthcare supply-chain intelligence—pairing medicine inventory and expiry monitoring with exchange concepts between organizations.',
       solution:
         'A deployed web application focused on helping healthcare teams monitor stock status and reduce preventable medicine waste.',
+      features: [
+        'Medicine inventory visibility',
+        'Expiry-date monitoring flow',
+        'Organization exchange concept',
+      ],
+      learnings:
+        'Practiced designing operational dashboards that surface time-sensitive supply information clearly.',
     },
   },
   {
@@ -136,6 +152,13 @@ export const PROJECTS: ProjectItem[] = [
         'Designed a focused protection interface allowing users to evaluate suspicious digital content and understand potential risk indicators quickly.',
       solution:
         'A live web platform presenting intelligent digital scam detection and protection workflows in an approachable interface.',
+      features: [
+        'Digital scam evaluation interface',
+        'Clear risk-indicator presentation',
+        'Protection guidance for everyday users',
+      ],
+      learnings:
+        'Learned how to balance security-focused analysis with calm, readable UI feedback for non-technical users.',
     },
   },
   {
@@ -162,6 +185,13 @@ export const PROJECTS: ProjectItem[] = [
         'Combined environmental focus with AI-oriented presentation to make air-quality topics easier to explore and act upon.',
       solution:
         'A deployed BreatheSmart AI web experience supporting air-quality awareness. (Note: Render free tier may take a moment to wake up.)',
+      features: [
+        'Air-quality awareness focus',
+        'Accessible environmental presentation',
+        'Live Render deployment',
+      ],
+      learnings:
+        'Gained experience structuring environmental topics into straightforward web experiences.',
     },
   },
   {
@@ -189,6 +219,13 @@ export const PROJECTS: ProjectItem[] = [
         'Built a clean JavaScript and CSS web platform centered on carbon footprint awareness and habit-oriented tracking, containerized with Docker.',
       solution:
         'A live EcoTrack platform on Vercel helping users reflect on environmental impact and build more sustainable habits.',
+      features: [
+        'Environmental impact tracking',
+        'Carbon footprint awareness views',
+        'Containerized Docker setup',
+      ],
+      learnings:
+        'Improved clean frontend structuring with JavaScript and CSS alongside reproducible Docker packaging.',
     },
   },
   {
@@ -216,6 +253,13 @@ export const PROJECTS: ProjectItem[] = [
         'Developed using TypeScript, JavaScript, and CSS with Docker support to organize an AI operating-system concept tailored for World Cup stadium scenarios.',
       solution:
         'A live StadiumGPT web experience deployed on Vercel showcasing an AI-powered stadium concept.',
+      features: [
+        'AI stadium operations concept',
+        'TypeScript-structured frontend',
+        'Containerized Docker setup',
+      ],
+      learnings:
+        'Built confidence organizing larger interactive web concepts with TypeScript and component-oriented styling.',
     },
   },
   {
@@ -243,6 +287,13 @@ export const PROJECTS: ProjectItem[] = [
         'Paired a Python backend stack with a JavaScript, HTML, and CSS web interface packaged via Docker/Procfile for streamlined deployment.',
       solution:
         'A live Clarity AI Legal Co-Pilot deployed on Vercel focused on making legal information easier to digest.',
+      features: [
+        'Legal information simplification interface',
+        'Python backend + web frontend stack',
+        'Docker / Procfile deployment config',
+      ],
+      learnings:
+        'Deepened full-stack coordination between Python services and a readable frontend interface.',
     },
   },
 ];

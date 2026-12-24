@@ -1,31 +1,30 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   PROJECT_FILTERS,
   PROJECTS,
   type ProjectFilterId,
   type ProjectItem,
 } from '@/data/projects';
+import { playPlanetClickSound } from '@/lib/sound';
 import { ProjectVisual } from './ProjectVisual';
 import { ProjectCaseStudyModal } from './ProjectCaseStudyModal';
 
-// Ordered planet positions along the saffron orbital curve (SVG viewBox 1000x360)
-const PLANET_LAYOUT: Record<
-  ProjectItem['id'],
-  { x: number; y: number; r: number; ring?: boolean }
-> = {
-  'medilink-care': { x: 120, y: 205, r: 42, ring: true },
-  'medistock-ai': { x: 258, y: 124, r: 30 },
-  'scamshield-ai': { x: 386, y: 226, r: 26 },
-  'breathesmart-ai': { x: 512, y: 108, r: 24 },
-  ecotrack: { x: 642, y: 214, r: 25 },
-  stadiumgpt: { x: 768, y: 122, r: 27 },
-  'clarity-legal-ai': { x: 892, y: 206, r: 26 },
-};
-
-const ORBIT_PATH =
-  'M 40 245 C 145 190, 210 112, 258 124 C 318 140, 340 238, 386 226 C 446 210, 464 98, 512 108 C 570 120, 592 224, 642 214 C 700 202, 720 110, 768 122 C 824 136, 845 218, 965 182';
+const ProjectPlanetsCanvas = dynamic(
+  () => import('./ProjectPlanetsCanvas').then((m) => m.ProjectPlanetsCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[300px] w-full items-center justify-center rounded-3xl border border-white/[0.08] bg-[#04060E] sm:h-[360px]">
+        <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-slate-500">
+          Initializing 3D Planet Orbit…
+        </p>
+      </div>
+    ),
+  }
+);
 
 export function ProjectsUniverse() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -81,6 +80,7 @@ export function ProjectsUniverse() {
   }, []);
 
   const handlePlanetSelect = (project: ProjectItem) => {
+    playPlanetClickSound();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
       setCaseStudyProject(project);
@@ -95,22 +95,12 @@ export function ProjectsUniverse() {
     }, 360);
   };
 
-  // Weighted zoom-in transform toward the clicked planet
-  const orbitTransform = useMemo(() => {
-    if (!flyingToId) return 'translate3d(0, 0, 0) scale(1)';
-    const layout = PLANET_LAYOUT[flyingToId];
-    if (!layout) return 'translate3d(0, 0, 0) scale(1)';
-    const dx = ((500 - layout.x) / 1000) * 65;
-    const dy = ((180 - layout.y) / 360) * 45;
-    return `translate3d(${dx.toFixed(1)}%, ${dy.toFixed(1)}%, 0) scale(1.48)`;
-  }, [flyingToId]);
-
   return (
     <section
       id="projects"
       ref={sectionRef}
       aria-labelledby="projects-heading"
-      className="relative z-20 w-full overflow-hidden border-t border-white/[0.06] bg-[#03040A] py-24 sm:py-28 lg:py-32"
+      className="relative z-20 w-full overflow-hidden bg-gradient-to-b from-[#03040A]/45 via-[#03040A]/64 to-[#03040A]/45 py-24 sm:py-28 lg:py-32"
     >
       {/* Subtle orbital ambient glow */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -213,71 +203,36 @@ export function ProjectsUniverse() {
               revealed ? 'translate-y-0 opacity-100' : 'translate-y-8 opacity-0'
             }`}
           >
-            {/* Interactive Planetary Orbit Track (Desktop/Tablet) */}
-            <div
-              data-cursor="scroll"
-              data-cursor-label="EXPLORE"
-              className="relative hidden overflow-hidden rounded-3xl border border-white/[0.08] bg-[#060812] md:block"
-            >
-              <svg
-                viewBox="0 0 1000 360"
-                className="h-auto w-full select-none"
-                role="img"
-                aria-label="Seven project planets along a saffron orbital path"
+            {/* Interactive 3D Planetary Orbit Canvas (Desktop/Tablet) */}
+            <div className="hidden md:block">
+              <div
                 style={{
-                  transform: orbitTransform,
+                  transform: flyingToId ? 'scale(1.06)' : 'scale(1)',
                   transition: 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               >
-                <defs>
-                  <filter id="saffronGlow" x="-40%" y="-40%" width="180%" height="180%">
-                    <feGaussianBlur stdDeviation="5" result="blur" />
-                    <feMerge>
-                      <feMergeNode in="blur" />
-                      <feMergeNode in="SourceGraphic" />
-                    </feMerge>
-                  </filter>
-                  {PROJECTS.map((p) => (
-                    <radialGradient key={p.id} id={`planet-${p.id}`} cx="34%" cy="30%" r="72%">
-                      <stop offset="0%" stopColor="#F4F1EA" stopOpacity="0.92" />
-                      <stop offset="32%" stopColor={p.accent} />
-                      <stop offset="86%" stopColor="#0B1026" />
-                      <stop offset="100%" stopColor="#03040A" />
-                    </radialGradient>
-                  ))}
-                </defs>
-
-                {/* Signature glowing saffron orbit line */}
-                <path
-                  d={ORBIT_PATH}
-                  fill="none"
-                  stroke="#FF9F45"
-                  strokeOpacity="0.26"
-                  strokeWidth="6"
-                  filter="url(#saffronGlow)"
+                <ProjectPlanetsCanvas
+                  filteredIds={filteredIds}
+                  hoveredId={hoveredId}
+                  onHover={setHoveredId}
+                  onSelect={handlePlanetSelect}
                 />
-                <path
-                  d={ORBIT_PATH}
-                  fill="none"
-                  stroke="#FF9F45"
-                  strokeOpacity="0.85"
-                  strokeWidth="1.4"
-                  strokeDasharray="6 6"
-                />
+              </div>
 
-                {/* Seven Project Planets */}
+              {/* Accessible & Keyboard-Navigable Planet Strip */}
+              <div
+                role="list"
+                aria-label="Project planets"
+                className="mt-4 grid grid-cols-7 gap-2"
+              >
                 {PROJECTS.map((project) => {
-                  const pos = PLANET_LAYOUT[project.id];
                   const inFilter = filteredIds.has(project.id);
                   const isHovered = hoveredId === project.id;
-                  const labelAbove = pos.y > 165;
-
                   return (
-                    <g
+                    <button
                       key={project.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Open case study for ${project.title}`}
+                      type="button"
+                      role="listitem"
                       data-cursor="project"
                       data-cursor-label="VIEW PROJECT"
                       onMouseEnter={() => setHoveredId(project.id)}
@@ -285,97 +240,42 @@ export function ProjectsUniverse() {
                       onFocus={() => setHoveredId(project.id)}
                       onBlur={() => setHoveredId(null)}
                       onClick={() => handlePlanetSelect(project)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handlePlanetSelect(project);
-                        }
-                      }}
-                      className="cursor-pointer outline-none"
-                      opacity={inFilter ? 1 : 0.22}
-                      style={{ transition: 'opacity 0.3s ease' }}
+                      aria-label={`Open case study for ${project.title}`}
+                      className={`group flex flex-col items-center rounded-2xl border px-2 py-2.5 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]/70 ${
+                        isHovered
+                          ? 'border-[#FF9F45]/70 bg-[#FF9F45]/10'
+                          : 'border-white/[0.08] bg-[#060812] hover:border-white/25'
+                      } ${inFilter ? 'opacity-100' : 'opacity-30'}`}
                     >
-                      {/* Generous hit target */}
-                      <circle cx={pos.x} cy={pos.y} r={pos.r + 18} fill="transparent" />
-
-                      {/* Orbital ring on featured MediLink CARE planet */}
-                      {pos.ring && (
-                        <ellipse
-                          cx={pos.x}
-                          cy={pos.y}
-                          rx={pos.r + 22}
-                          ry="13"
-                          fill="none"
-                          stroke="#FF9F45"
-                          strokeOpacity={isHovered ? 0.95 : 0.58}
-                          strokeWidth="1.5"
-                          transform={`rotate(-18 ${pos.x} ${pos.y})`}
-                        />
-                      )}
-
-                      {/* Subtle atmosphere halo */}
-                      <circle
-                        cx={pos.x}
-                        cy={pos.y}
-                        r={isHovered ? pos.r + 9 : pos.r + 4}
-                        fill={project.id === 'medilink-care' ? '#FF9F45' : project.accent}
-                        opacity={isHovered ? 0.28 : 0.12}
-                        style={{ transition: 'all 0.28s ease' }}
+                      <span
+                        aria-hidden="true"
+                        className="mb-1.5 h-2.5 w-2.5 rounded-full transition-transform group-hover:scale-125"
+                        style={{
+                          background:
+                            project.id === 'medilink-care'
+                              ? '#FF9F45'
+                              : project.accent,
+                        }}
                       />
-
-                      {/* Planet body */}
-                      <circle
-                        cx={pos.x}
-                        cy={pos.y}
-                        r={isHovered ? pos.r + 2.5 : pos.r}
-                        fill={`url(#planet-${project.id})`}
-                        stroke={isHovered ? '#FF9F45' : 'rgba(244,241,234,0.22)'}
-                        strokeWidth={isHovered ? 1.6 : 0.8}
-                        style={{ transition: 'all 0.28s ease' }}
-                      />
-
-                      {/* Project number */}
-                      <text
-                        x={pos.x}
-                        y={pos.y + 4}
-                        textAnchor="middle"
-                        fill="#03040A"
-                        fontSize={project.id === 'medilink-care' ? '12' : '10'}
-                        fontWeight="700"
-                        fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
-                      >
+                      <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-slate-400">
                         {project.number}
-                      </text>
-
-                      {/* Planet label */}
-                      <text
-                        x={pos.x}
-                        y={labelAbove ? pos.y - pos.r - 18 : pos.y + pos.r + 24}
-                        textAnchor="middle"
-                        fill={isHovered ? '#FF9F45' : '#F4F1EA'}
-                        fontSize={project.id === 'medilink-care' ? '13.5' : '12'}
-                        fontWeight="600"
-                        fontFamily="var(--font-inter), Inter, system-ui, sans-serif"
+                      </span>
+                      <span
+                        className={`mt-0.5 line-clamp-1 text-[11px] font-semibold transition-colors ${
+                          isHovered ? 'text-[#FF9F45]' : 'text-[#F4F1EA]'
+                        }`}
                       >
                         {project.title}
-                      </text>
+                      </span>
                       {project.achievementBadge && (
-                        <text
-                          x={pos.x}
-                          y={pos.y + pos.r + 22}
-                          textAnchor="middle"
-                          fill="#FF9F45"
-                          fontSize="9"
-                          letterSpacing="1.6"
-                          fontFamily="var(--font-jetbrains-mono), ui-monospace, monospace"
-                        >
-                          1ST PRIZE · FIT-FEST 2026
-                        </text>
+                        <span className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#FF9F45]">
+                          1st Prize
+                        </span>
                       )}
-                    </g>
+                    </button>
                   );
                 })}
-              </svg>
+              </div>
             </div>
 
             {/* Mobile Planet List (touch-friendly fallback) */}

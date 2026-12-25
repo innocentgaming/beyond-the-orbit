@@ -17,7 +17,7 @@ const SFX_PATHS = {
 
 type SfxKey = keyof typeof SFX_PATHS;
 
-const DEFAULT_VOLUME = 0.15;
+const DEFAULT_VOLUME = 0.35;
 const WHOOSH_COOLDOWN_MS = 3500;
 
 let bgAudio: HTMLAudioElement | null = null;
@@ -166,7 +166,7 @@ export function startAmbientMusic() {
   }
 
   if (audio.volume <= 0) {
-    audio.volume = Math.min(target, 0.03);
+    audio.volume = Math.min(target, 0.08);
   }
 
   const playPromise = audio.play();
@@ -176,10 +176,10 @@ export function startAmbientMusic() {
         notifyPlayback(true);
         fadeTimer = window.setInterval(() => {
           if (!audio || audio.paused) return clearFade();
-          const next = Math.min(target, audio.volume + 0.015);
+          const next = Math.min(target, audio.volume + 0.03);
           audio.volume = next;
           if (next >= target) clearFade();
-        }, 65);
+        }, 60);
       })
       .catch((err) => {
         console.warn('[sound] Ambient playback waiting for interaction:', err?.name || err);

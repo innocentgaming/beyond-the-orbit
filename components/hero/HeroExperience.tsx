@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { HeroIntroOverlay } from './HeroIntroOverlay';
 import {
   bindAudioUnlock,
@@ -30,12 +31,14 @@ const HeroAstronautScene = dynamic(
 
 export function HeroExperience() {
   const [progress, setProgress] = useState(0);
+  const [mounted, setMounted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(0.28);
+  const [volume, setVolume] = useState(0.35);
   const [panelOpen, setPanelOpen] = useState(false);
   const [recruiterMode, setRecruiterMode] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     // Button reflects ACTUAL playback state — never optimistic "ON"
     const unsubscribe = subscribePlaybackState((playing) => {
       setIsPlaying(playing);
@@ -156,20 +159,8 @@ export function HeroExperience() {
     });
   };
 
-  return (
-    <>
-      <HeroIntroOverlay progress={progress} onEnter={handleEnter} />
-      {recruiterMode ? (
-        <div
-          aria-hidden="true"
-          className="h-full w-full bg-[radial-gradient(ellipse_at_75%_35%,rgba(127,180,255,0.12),transparent_55%),radial-gradient(ellipse_at_25%_75%,rgba(255,159,69,0.08),transparent_55%),#03040A]"
-        />
-      ) : (
-        <HeroAstronautScene onLoadProgress={handleLoadProgress} />
-      )}
-
-      {/* Persistent audio & recruiter mode controls visible on every section */}
-      <div className="fixed bottom-5 left-5 z-30 flex items-center gap-2">
+  const controls = (
+      <div className="fixed bottom-5 left-5 z-[60] flex items-center gap-2">
         <button
           type="button"
           onClick={toggleRecruiterMode}
@@ -236,6 +227,20 @@ export function HeroExperience() {
           </div>
         )}
       </div>
+  );
+
+  return (
+    <>
+      <HeroIntroOverlay progress={progress} onEnter={handleEnter} />
+      {recruiterMode ? (
+        <div
+          aria-hidden="true"
+          className="h-full w-full bg-[radial-gradient(ellipse_at_75%_35%,rgba(127,180,255,0.12),transparent_55%),radial-gradient(ellipse_at_25%_75%,rgba(255,159,69,0.08),transparent_55%),#03040A]"
+        />
+      ) : (
+        <HeroAstronautScene onLoadProgress={handleLoadProgress} />
+      )}
+      {mounted ? createPortal(controls, document.body) : null}
     </>
   );
 }

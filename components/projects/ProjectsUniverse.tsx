@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROJECTS, type ProjectItem } from '@/data/projects';
 import { playPlanetClickSound } from '@/lib/sound';
 import { ProjectCaseStudyModal } from './ProjectCaseStudyModal';
@@ -23,6 +23,29 @@ function CardPreview({ project }: { project: ProjectItem }) {
 
 export function ProjectsUniverse() {
   const [caseStudyProject, setCaseStudyProject] = useState<ProjectItem | null>(null);
+
+  useEffect(() => {
+    // Handle direct loads to /#projects after hydration
+    if (window.location.hash === '#projects') {
+      const scrollToProjects = () => {
+        document.getElementById('projects')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      };
+      scrollToProjects();
+      const t = window.setTimeout(scrollToProjects, 250);
+      return () => window.clearTimeout(t);
+    }
+  }, []);
+
+  useEffect(() => {
+    // Open a project's case study when selected from Project Index
+    const onOpenProject = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const found = PROJECTS.find((p) => p.id === id);
+      if (found) setCaseStudyProject(found);
+    };
+    window.addEventListener('bto:open-project', onOpenProject);
+    return () => window.removeEventListener('bto:open-project', onOpenProject);
+  }, []);
 
   const featured = PROJECTS[0];
   const rest = PROJECTS.slice(1);

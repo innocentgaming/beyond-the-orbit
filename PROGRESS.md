@@ -10,6 +10,15 @@
 - [x] **7. Extras:** Recruiter mode (`No 3D` / `3D Off` toggle in bottom-left controls), keyboard shortcuts (`1`–`6`, `M`, `?`, `Esc`), and `orbit` typed Easter egg toast.
 - [x] **8. Quality & Security:** Basic secret scan clean (0 hits), security headers in `next.config.mjs`, `SECURITY.md`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `tests/portfolio.test.mjs` (`4/4` pass), updated `README.md` & `CREDITS.md`.
 
+## Audio Status (`public/audio/`)
+- [ ] `public/audio/space-ambient.mp3` — **Missing** (manual download required from Pixabay; temporary fallback active: `public/assets/audio/ambient-space.wav`)
+- [ ] `public/audio/ui-click.mp3` — **Missing** (manual download required from Pixabay)
+- [ ] `public/audio/space-whoosh.mp3` — **Missing** (manual download required from Pixabay)
+- [ ] `public/audio/radio-static.mp3` — **Missing** (manual download required from Pixabay)
+- [ ] `public/audio/hud-beep.mp3` — **Missing** (manual download required from Pixabay)
+- [x] `lib/sound.ts` wired for all 5 MP3 paths at `15%` default volume, seamless loop, fade-in/out, real playback state subscription, and tab-hide pause.
+- [x] `CREDITS.md` updated with all 5 Pixabay sources and licenses.
+
 ## Remaining / Needs Your Input
 - ESLint configuration (`.eslintrc.json` + `eslint-config-next`) so `npm run lint` runs non-interactively in CI.
 - Automated browser screenshots (`1440`, `768`, `390px`) & Lighthouse scores (Chrome remote debugging unavailable in this environment).

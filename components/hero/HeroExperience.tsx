@@ -7,11 +7,14 @@ import {
   bindAudioUnlock,
   getSavedSoundPref,
   getSavedVolume,
+  isAmbientPlaying,
   pauseAmbientMusic,
+  playRadioStaticSound,
   playSectionChangeSound,
   setSavedSoundPref,
   setSavedVolume,
   startAmbientMusic,
+  subscribePlaybackState,
 } from '@/lib/sound';
 
 const HeroAstronautScene = dynamic(
@@ -27,16 +30,20 @@ const HeroAstronautScene = dynamic(
 
 export function HeroExperience() {
   const [progress, setProgress] = useState(0);
-  const [muted, setMuted] = useState(true);
-  const [volume, setVolume] = useState(0.24);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [volume, setVolume] = useState(0.28);
   const [panelOpen, setPanelOpen] = useState(false);
   const [recruiterMode, setRecruiterMode] = useState(false);
 
   useEffect(() => {
+    // Button reflects ACTUAL playback state — never optimistic "ON"
+    const unsubscribe = subscribePlaybackState((playing) => {
+      setIsPlaying(playing);
+    });
+
     const pref = getSavedSoundPref();
     if (pref === 'on') {
-      setMuted(false);
-      // Resume on next gesture if browser blocks autoplay on reload
+      // Saved "on" preference resumes on the very first user interaction after reload
       bindAudioUnlock();
     }
     setVolume(getSavedVolume());
@@ -72,18 +79,27 @@ export function HeroExperience() {
       }
     };
     const onShortcutToggle = () => {
-      setMuted((prev) => {
-        const nextMuted = !prev;
-        setSavedSoundPref(!nextMuted);
-        if (nextMuted) pauseAmbientMusic(true);
-        else startAmbientMusic();
-        return nextMuted;
-      });
+      if (isAmbientPlaying()) {
+        setSavedSoundPref(false);
+        pauseAmbientMusic(true);
+      } else {
+        setSavedSoundPref(true);
+        startAmbientMusic();
+      }
     };
+
+    // Occasional very quiet astronaut radio ambience in the hero when sound is playing
+    const radioInterval = window.setInterval(() => {
+      if (Math.random() < 0.45) {
+        playRadioStaticSound();
+      }
+    }, 32000);
 
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('bto:toggle-sound', onShortcutToggle);
     return () => {
+      window.clearInterval(radioInterval);
+      unsubscribe();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('bto:toggle-sound', onShortcutToggle);
@@ -96,13 +112,15 @@ export function HeroExperience() {
   }, []);
 
   const toggleMute = () => {
-    if (muted) {
+    if (!isAmbientPlaying()) {
       setSavedSoundPref(true);
-      setMuted(false);
+      if (getSavedVolume() <= 0) {
+        setVolume(0.28);
+        setSavedVolume(0.28);
+      }
       startAmbientMusic();
     } else {
       setSavedSoundPref(false);
-      setMuted(true);
       pauseAmbientMusic(true);
     }
   };
@@ -111,13 +129,11 @@ export function HeroExperience() {
     const next = Number(e.target.value);
     setVolume(next);
     setSavedVolume(next);
-    if (next > 0 && muted) {
+    if (next > 0 && !isAmbientPlaying()) {
       setSavedSoundPref(true);
-      setMuted(false);
       startAmbientMusic();
-    } else if (next === 0 && !muted) {
+    } else if (next === 0 && isAmbientPlaying()) {
       setSavedSoundPref(false);
-      setMuted(true);
       pauseAmbientMusic(false);
     }
   };
@@ -125,10 +141,8 @@ export function HeroExperience() {
   const handleEnter = useCallback((withSound: boolean) => {
     setSavedSoundPref(withSound);
     if (withSound) {
-      setMuted(false);
       startAmbientMusic();
     } else {
-      setMuted(true);
       pauseAmbientMusic(false);
     }
   }, []);
@@ -172,19 +186,19 @@ export function HeroExperience() {
         <button
           type="button"
           onClick={toggleMute}
-          aria-pressed={!muted}
-          aria-label={muted ? 'Unmute ambient space music' : 'Mute ambient space music'}
+          aria-pressed={isPlaying}
+          aria-label={isPlaying ? 'Mute ambient space music' : 'Unmute ambient space music'}
           data-cursor="button"
-          data-cursor-label={muted ? 'SOUND' : 'MUTE'}
+          data-cursor-label={isPlaying ? 'MUTE' : 'SOUND'}
           className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-[#03040A]/85 px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#F4F1EA]/90 backdrop-blur-md transition hover:border-[#FF9F45]/60 hover:text-[#FF9F45] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F45]"
         >
           <span
             aria-hidden="true"
             className={`h-1.5 w-1.5 rounded-full transition ${
-              muted ? 'bg-slate-500' : 'bg-[#FF9F45] shadow-[0_0_8px_#FF9F45]'
+              isPlaying ? 'bg-[#FF9F45] shadow-[0_0_8px_#FF9F45]' : 'bg-slate-500'
             }`}
           />
-          <span>{muted ? 'Audio Off' : 'Audio On'}</span>
+          <span>{isPlaying ? 'Audio On' : 'Audio Off'}</span>
         </button>
 
         <button
@@ -211,13 +225,13 @@ export function HeroExperience() {
               min={0}
               max={1}
               step={0.02}
-              value={muted ? 0 : volume}
+              value={isPlaying ? volume : 0}
               onChange={handleVolumeChange}
               aria-label="Ambient music volume"
               className="h-1 w-20 cursor-pointer accent-[#FF9F45]"
             />
             <span className="w-7 text-right font-mono text-[9px] tabular-nums text-slate-300">
-              {Math.round((muted ? 0 : volume) * 100)}%
+              {Math.round((isPlaying ? volume : 0) * 100)}%
             </span>
           </div>
         )}

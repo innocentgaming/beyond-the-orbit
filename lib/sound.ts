@@ -2,13 +2,49 @@
 
 const SOUND_PREF_KEY = 'bto_sound_pref';
 const SOUND_VOLUME_KEY = 'bto_sound_volume';
-const AUDIO_SRC = '/assets/audio/ambient-space.wav';
-const DEFAULT_VOLUME = 0.28;
+
+// Primary Pixabay MP3 paths (public/audio/)
+const AMBIENT_PRIMARY = '/audio/space-ambient.mp3';
+// Existing local ambient loop fallback until space-ambient.mp3 is added
+const AMBIENT_FALLBACK = '/assets/audio/ambient-space.wav';
+
+const SFX_PATHS = {
+  click: '/audio/ui-click.mp3',
+  whoosh: '/audio/space-whoosh.mp3',
+  beep: '/audio/hud-beep.mp3',
+  radio: '/audio/radio-static.mp3',
+} as const;
+
+type SfxKey = keyof typeof SFX_PATHS;
+
+const DEFAULT_VOLUME = 0.15;
+const WHOOSH_COOLDOWN_MS = 3500;
 
 let bgAudio: HTMLAudioElement | null = null;
 let sfxCtx: AudioContext | null = null;
 let fadeTimer: number | null = null;
 let unlockBound = false;
+let usedFallback = false;
+let lastWhooshAt = 0;
+const missingSfx = new Set<SfxKey>();
+const sfxPool = new Map<SfxKey, HTMLAudioElement>();
+const playbackListeners = new Set<(playing: boolean) => void>();
+
+function notifyPlayback(playing: boolean) {
+  playbackListeners.forEach((fn) => fn(playing));
+}
+
+export function isAmbientPlaying(): boolean {
+  return !!(bgAudio && !bgAudio.paused && !bgAudio.ended && bgAudio.volume > 0);
+}
+
+export function subscribePlaybackState(listener: (playing: boolean) => void): () => void {
+  playbackListeners.add(listener);
+  listener(isAmbientPlaying());
+  return () => {
+    playbackListeners.delete(listener);
+  };
+}
 
 export function getSavedSoundPref(): 'on' | 'off' | null {
   if (typeof window === 'undefined') return null;
@@ -35,19 +71,42 @@ export function setSavedVolume(vol: number) {
   }
   if (bgAudio && !bgAudio.paused) {
     bgAudio.volume = clamped;
+    notifyPlayback(clamped > 0);
   }
 }
 
 function getBgAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null;
   if (!bgAudio) {
-    const audio = new Audio(AUDIO_SRC);
+    const audio = new Audio(AMBIENT_PRIMARY);
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = 0;
-    audio.addEventListener('error', () => {
-      console.warn('[sound] Failed to load ambient audio:', AUDIO_SRC);
+
+    audio.addEventListener('playing', () => {
+      notifyPlayback(getSavedVolume() > 0);
     });
+    audio.addEventListener('pause', () => {
+      notifyPlayback(false);
+    });
+    audio.addEventListener('ended', () => {
+      notifyPlayback(false);
+    });
+    audio.addEventListener('error', () => {
+      if (!usedFallback) {
+        usedFallback = true;
+        console.warn('[sound] space-ambient.mp3 not found, falling back to ambient-space.wav');
+        audio.src = AMBIENT_FALLBACK;
+        audio.load();
+        if (getSavedSoundPref() === 'on') {
+          audio.play().catch(() => notifyPlayback(false));
+        }
+      } else {
+        console.warn('[sound] Failed to load ambient audio:', audio.src);
+        notifyPlayback(false);
+      }
+    });
+
     bgAudio = audio;
   }
   return bgAudio;
@@ -82,16 +141,16 @@ export function bindAudioUnlock() {
   if (typeof window === 'undefined' || unlockBound) return;
   unlockBound = true;
   const unlock = () => {
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+    unlockBound = false;
     ensureAudioContext();
     if (getSavedSoundPref() === 'on') {
       startAmbientMusic();
     }
-    window.removeEventListener('pointerdown', unlock);
-    window.removeEventListener('keydown', unlock);
-    unlockBound = false;
   };
-  window.addEventListener('pointerdown', unlock, { once: true, passive: true });
-  window.addEventListener('keydown', unlock, { once: true, passive: true });
+  window.addEventListener('pointerdown', unlock, { passive: true });
+  window.addEventListener('keydown', unlock, { passive: true });
 }
 
 export function startAmbientMusic() {
@@ -101,42 +160,58 @@ export function startAmbientMusic() {
   clearFade();
 
   const target = getSavedVolume();
-  if (target <= 0) return;
+  if (target <= 0) {
+    notifyPlayback(false);
+    return;
+  }
 
-  audio
-    .play()
-    .then(() => {
-      fadeTimer = window.setInterval(() => {
-        if (!audio) return clearFade();
-        const next = Math.min(target, audio.volume + 0.025);
-        audio.volume = next;
-        if (next >= target) clearFade();
-      }, 55);
-    })
-    .catch((err) => {
-      // Browser blocked autoplay until direct user gesture — unlock on next click
-      console.warn('[sound] Ambient playback waiting for user interaction:', err?.name || err);
-      bindAudioUnlock();
-    });
+  if (audio.volume <= 0) {
+    audio.volume = Math.min(target, 0.03);
+  }
+
+  const playPromise = audio.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise
+      .then(() => {
+        notifyPlayback(true);
+        fadeTimer = window.setInterval(() => {
+          if (!audio || audio.paused) return clearFade();
+          const next = Math.min(target, audio.volume + 0.015);
+          audio.volume = next;
+          if (next >= target) clearFade();
+        }, 65);
+      })
+      .catch((err) => {
+        console.warn('[sound] Ambient playback waiting for interaction:', err?.name || err);
+        notifyPlayback(false);
+        bindAudioUnlock();
+      });
+  }
 }
 
 export function pauseAmbientMusic(fade = true) {
-  if (!bgAudio) return;
+  if (!bgAudio) {
+    notifyPlayback(false);
+    return;
+  }
   clearFade();
   const audio = bgAudio;
 
   if (!fade || audio.paused) {
     audio.volume = 0;
     audio.pause();
+    notifyPlayback(false);
     return;
   }
 
   fadeTimer = window.setInterval(() => {
-    const next = Math.max(0, audio.volume - 0.035);
+    const next = Math.max(0, audio.volume - 0.03);
     audio.volume = next;
     if (next <= 0.005) {
       clearFade();
+      audio.volume = 0;
       audio.pause();
+      notifyPlayback(false);
     }
   }, 40);
 }
@@ -148,16 +223,14 @@ function playSoftChime(
   gainPeak: number
 ) {
   if (typeof window === 'undefined') return;
-  // Strictly silent only when explicitly muted; paused tab stays quiet
-  if (getSavedSoundPref() === 'off') return;
-  if (document.hidden) return;
+  if (getSavedSoundPref() !== 'on' || document.hidden) return;
 
   const ctx = ensureAudioContext();
-  if (!ctx) return;
+  if (!ctx || ctx.state !== 'running') return;
 
   try {
     const scale = Math.max(0.25, getSavedVolume() / DEFAULT_VOLUME);
-    const peak = Math.min(0.12, gainPeak * scale);
+    const peak = Math.min(0.1, gainPeak * scale);
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -174,26 +247,69 @@ function playSoftChime(
     osc.start(now);
     osc.stop(now + durationSec + 0.02);
   } catch {
-    // Ignore audio context errors on restricted devices
+    // Ignore restricted AudioContext errors
   }
 }
 
+function playSfxFile(
+  key: SfxKey,
+  volumeFactor: number,
+  fallbackChime?: [number, number, number, number]
+) {
+  if (typeof window === 'undefined') return;
+  if (getSavedSoundPref() !== 'on' || document.hidden) return;
+
+  if (missingSfx.has(key)) {
+    if (fallbackChime) playSoftChime(...fallbackChime);
+    return;
+  }
+
+  let el = sfxPool.get(key);
+  if (!el) {
+    el = new Audio(SFX_PATHS[key]);
+    el.preload = 'none';
+    el.addEventListener('error', () => {
+      missingSfx.add(key);
+    });
+    sfxPool.set(key, el);
+  }
+
+  el.volume = Math.max(0, Math.min(1, getSavedVolume() * volumeFactor));
+  el.currentTime = 0;
+  el.play().catch(() => {
+    missingSfx.add(key);
+    if (fallbackChime) playSoftChime(...fallbackChime);
+  });
+}
+
 export function playPlanetHoverSound() {
-  playSoftChime(640, 720, 0.08, 0.022);
+  // Intentionally silent on hover to avoid noisy UI playback
 }
 
 export function playPlanetClickSound() {
-  playSoftChime(520, 340, 0.16, 0.05);
+  playSfxFile('beep', 0.85, [520, 340, 0.16, 0.045]);
 }
 
 export function playCaseStudyOpenSound() {
-  playSoftChime(392, 587, 0.24, 0.045);
+  playSfxFile('click', 0.8, [392, 587, 0.22, 0.04]);
 }
 
 export function playCaseStudyCloseSound() {
-  playSoftChime(520, 310, 0.18, 0.036);
+  playSfxFile('click', 0.65, [520, 310, 0.16, 0.032]);
 }
 
 export function playSectionChangeSound() {
-  playSoftChime(294, 330, 0.14, 0.022);
+  const now = Date.now();
+  // Rate-limit chapter transition whoosh to at most once every 3.5 seconds
+  if (now - lastWhooshAt < WHOOSH_COOLDOWN_MS) return;
+  lastWhooshAt = now;
+  playSfxFile('whoosh', 0.55, [294, 330, 0.14, 0.02]);
+}
+
+export function playRadioStaticSound() {
+  if (typeof window === 'undefined') return;
+  if (!isAmbientPlaying() || document.hidden) return;
+  // Very quiet occasional ambience only while in the hero viewport
+  if (window.scrollY > window.innerHeight * 0.85) return;
+  playSfxFile('radio', 0.25);
 }

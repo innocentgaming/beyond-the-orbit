@@ -14,7 +14,7 @@ All bundled assets in `D:\resumeeee\my-portfolio` are public domain, permissivel
 
 ## Audio
 
-### Selected Pixabay Tracks (`public/audio/` — pending manual download)
+### Installed Pixabay Tracks (`public/audio/`)
 | File | Creator | Source | License |
 | --- | --- | --- | --- |
 | `space-ambient.mp3` | Universfield | https://pixabay.com/music/ambient-deep-space-ambient-153309/ | Pixabay Content License |

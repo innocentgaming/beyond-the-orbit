@@ -15,7 +15,7 @@
 - **01 / Hero:** Persistent Three.js / React Three Fiber 3D scene (Earth with compressed 2K/1K clouds & night lights, Moon, ISS, astronaut with woven fabric normal map, layered stars & nebula) behind an opaque full-screen intro loader with `"Enter with sound"` / `"Enter silently"` and Escape skip.
 - **02 / About:** Introduction, portrait, education (GH Raisoni College of Engineering & Management, Pune, 2024–2028), development journey, and resume download.
 - **03 / Skills Constellation:** Interactive star-map constellation with category filters and tap/hover exploration.
-- **04 / Project Universe:** One shared lazy-loaded 3D `<Canvas>` rendering 7 distinct procedural planets, synced keyboard strip, mobile touch list, `Plain List` recruiter toggle, and full case study modals:
+- **04 / Projects:** Featured **MediLink CARE** card (`1st Prize — FIT-FEST 2026`) plus a clean responsive grid (`3` cols desktop, `2` tablet, `1` mobile) with case study popups and a viewport-level `Project index` modal in the navbar:
   1. **MediLink CARE** (First Prize — FIT-FEST 2026)
   2. **MediStock AI**
   3. **ScamShield AI**
@@ -25,7 +25,7 @@
   7. **Clarity Legal AI**
 - **05 / Achievements:** Comet-trail timeline highlighting verified awards, hackathon builds, CSI Student Chapter, and AR/VR Club leadership.
 - **06 / Contact Signal:** Space station artwork, validated `mailto:` form, one-click copy-email, GitHub, LinkedIn, and resume links.
-- **Ambient Space Audio:** Original 18-second seamless loop (`775.2 KB`), strictly opt-in, remembered across reloads, pauses on tab switch, volume slider popover, and soft Web Audio interaction chimes.
+- **Cinematic Space Audio (`public/audio/`):** Seamless deep-space ambient loop (`space-ambient.mp3`, default `15%` volume) with opt-in playback, fade in/out, tab-hide pause, persistent on/off & volume controls, real playback state indicator, and subtle SFX (`ui-click.mp3`, `space-whoosh.mp3`, `hud-beep.mp3`, `radio-static.mp3`).
 - **Keyboard Shortcuts:** Press `1`–`6` to jump between chapters, `M` to toggle audio, `?` to view shortcuts, and `Esc` to close overlays.
 
 ## Project Structure
@@ -38,13 +38,15 @@ my-portfolio/
 │   ├── achievements/      # Chapter 05
 │   ├── contact/           # Chapter 06
 │   ├── hero/              # Intro portal & persistent audio controls
-│   ├── projects/          # Shared 3D planets canvas, list view & case studies
+│   ├── projects/          # Featured card, responsive grid, index portal & case studies
 │   ├── skills/            # Chapter 03 constellation
 │   ├── three-d/           # Persistent Hero 3D space scene
 │   └── ui/                # Cursor, saffron orbit line, shortcuts, navigator
 ├── data/                  # Centralized project, skill & achievement data
-├── lib/                   # Ambient audio & Web Audio SFX controller
-├── public/assets/         # Compressed GLB models, textures, audio, PDF resume
+├── lib/                   # Ambient audio & SFX controller
+├── public/
+│   ├── audio/             # Pixabay MP3 soundtrack & UI/space SFX
+│   └── assets/            # Compressed GLB models, textures, fallback WAV, PDF resume
 ├── tests/                 # Zero-dependency Node test suite
 ├── .github/               # CI workflow & Dependabot configuration
 ├── CREDITS.md             # Asset sources and license credits

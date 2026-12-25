@@ -11,11 +11,11 @@
 - [x] **8. Quality & Security:** Basic secret scan clean (0 hits), security headers in `next.config.mjs`, `SECURITY.md`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `tests/portfolio.test.mjs` (`4/4` pass), updated `README.md` & `CREDITS.md`.
 
 ## Audio Status (`public/audio/`)
-- [ ] `public/audio/space-ambient.mp3` — **Missing** (manual download required from Pixabay; temporary fallback active: `public/assets/audio/ambient-space.wav`)
-- [ ] `public/audio/ui-click.mp3` — **Missing** (manual download required from Pixabay)
-- [ ] `public/audio/space-whoosh.mp3` — **Missing** (manual download required from Pixabay)
-- [ ] `public/audio/radio-static.mp3` — **Missing** (manual download required from Pixabay)
-- [ ] `public/audio/hud-beep.mp3` — **Missing** (manual download required from Pixabay)
+- [x] `public/audio/space-ambient.mp3` — Installed (`4,535,693` bytes)
+- [x] `public/audio/ui-click.mp3` — Installed (`35,108` bytes)
+- [x] `public/audio/space-whoosh.mp3` — Installed (`60,672` bytes)
+- [x] `public/audio/radio-static.mp3` — Installed (`259,134` bytes)
+- [x] `public/audio/hud-beep.mp3` — Installed (`44,303` bytes)
 - [x] `lib/sound.ts` wired for all 5 MP3 paths at `15%` default volume, seamless loop, fade-in/out, real playback state subscription, and tab-hide pause.
 - [x] `CREDITS.md` updated with all 5 Pixabay sources and licenses.
 

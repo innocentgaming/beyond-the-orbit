@@ -3,9 +3,9 @@
 const SOUND_PREF_KEY = 'bto_sound_pref';
 const SOUND_VOLUME_KEY = 'bto_sound_volume';
 
-// Primary Pixabay MP3 paths (public/audio/)
+// Primary Pixabay MP3 paths (verified HTTP 206 audio/mpeg on Vercel)
 const AMBIENT_PRIMARY = '/audio/space-ambient.mp3';
-// Existing local ambient loop fallback until space-ambient.mp3 is added
+// Existing local ambient loop fallback if primary MP3 fails to load
 const AMBIENT_FALLBACK = '/assets/audio/ambient-space.wav';
 
 const SFX_PATHS = {
@@ -26,12 +26,20 @@ let fadeTimer: number | null = null;
 let unlockBound = false;
 let usedFallback = false;
 let lastWhooshAt = 0;
-const missingSfx = new Set<SfxKey>();
+let lastError: string | null = null;
+
+const brokenSfx = new Set<SfxKey>();
 const sfxPool = new Map<SfxKey, HTMLAudioElement>();
 const playbackListeners = new Set<(playing: boolean) => void>();
+const errorListeners = new Set<(err: string | null) => void>();
 
 function notifyPlayback(playing: boolean) {
   playbackListeners.forEach((fn) => fn(playing));
+}
+
+function notifyError(err: string | null) {
+  lastError = err;
+  errorListeners.forEach((fn) => fn(err));
 }
 
 export function isAmbientPlaying(): boolean {
@@ -43,6 +51,14 @@ export function subscribePlaybackState(listener: (playing: boolean) => void): ()
   listener(isAmbientPlaying());
   return () => {
     playbackListeners.delete(listener);
+  };
+}
+
+export function subscribeAudioError(listener: (err: string | null) => void): () => void {
+  errorListeners.add(listener);
+  listener(lastError);
+  return () => {
+    errorListeners.delete(listener);
   };
 }
 
@@ -80,11 +96,12 @@ function getBgAudio(): HTMLAudioElement | null {
   if (!bgAudio) {
     const audio = new Audio(AMBIENT_PRIMARY);
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = 'metadata';
     audio.volume = 0;
 
     audio.addEventListener('playing', () => {
-      notifyPlayback(getSavedVolume() > 0);
+      notifyError(null);
+      notifyPlayback(audio.volume > 0);
     });
     audio.addEventListener('pause', () => {
       notifyPlayback(false);
@@ -95,14 +112,20 @@ function getBgAudio(): HTMLAudioElement | null {
     audio.addEventListener('error', () => {
       if (!usedFallback) {
         usedFallback = true;
-        console.warn('[sound] space-ambient.mp3 not found, falling back to ambient-space.wav');
+        console.warn('[sound] space-ambient.mp3 failed to load, switching to fallback WAV');
         audio.src = AMBIENT_FALLBACK;
         audio.load();
         if (getSavedSoundPref() === 'on') {
-          audio.play().catch(() => notifyPlayback(false));
+          audio.play().catch((err) => {
+            notifyError('Audio playback blocked — click Audio Off to retry.');
+            console.warn('[sound] Fallback play failed:', err?.name || err);
+            notifyPlayback(false);
+          });
         }
       } else {
-        console.warn('[sound] Failed to load ambient audio:', audio.src);
+        const msg = 'Could not load ambient audio file.';
+        console.warn('[sound]', msg, audio.src, audio.error?.message ?? '');
+        notifyError(msg);
         notifyPlayback(false);
       }
     });
@@ -110,6 +133,10 @@ function getBgAudio(): HTMLAudioElement | null {
     bgAudio = audio;
   }
   return bgAudio;
+}
+
+export function preloadAmbientAudio() {
+  getBgAudio();
 }
 
 function ensureAudioContext(): AudioContext | null {
@@ -153,18 +180,23 @@ export function bindAudioUnlock() {
   window.addEventListener('keydown', unlock, { passive: true });
 }
 
-export function startAmbientMusic() {
+export function startAmbientMusic(forceUnmuteZero = false) {
   ensureAudioContext();
   const audio = getBgAudio();
   if (!audio) return;
   clearFade();
 
-  const target = getSavedVolume();
+  let target = getSavedVolume();
+  if (target <= 0 && forceUnmuteZero) {
+    target = DEFAULT_VOLUME;
+    setSavedVolume(DEFAULT_VOLUME);
+  }
   if (target <= 0) {
     notifyPlayback(false);
     return;
   }
 
+  audio.muted = false;
   if (audio.volume <= 0) {
     audio.volume = Math.min(target, 0.08);
   }
@@ -173,6 +205,7 @@ export function startAmbientMusic() {
   if (playPromise && typeof playPromise.then === 'function') {
     playPromise
       .then(() => {
+        notifyError(null);
         notifyPlayback(true);
         fadeTimer = window.setInterval(() => {
           if (!audio || audio.paused) return clearFade();
@@ -182,9 +215,15 @@ export function startAmbientMusic() {
         }, 60);
       })
       .catch((err) => {
-        console.warn('[sound] Ambient playback waiting for interaction:', err?.name || err);
+        const errName = err?.name || 'Error';
+        console.warn('[sound] Ambient playback rejected:', errName, err?.message || '');
+        if (errName === 'NotSupportedError') {
+          notifyError('Audio format not supported by this browser.');
+        } else {
+          notifyError(null);
+          bindAudioUnlock();
+        }
         notifyPlayback(false);
-        bindAudioUnlock();
       });
   }
 }
@@ -205,7 +244,7 @@ export function pauseAmbientMusic(fade = true) {
   }
 
   fadeTimer = window.setInterval(() => {
-    const next = Math.max(0, audio.volume - 0.03);
+    const next = Math.max(0, audio.volume - 0.035);
     audio.volume = next;
     if (next <= 0.005) {
       clearFade();
@@ -216,100 +255,67 @@ export function pauseAmbientMusic(fade = true) {
   }, 40);
 }
 
-function playSoftChime(
-  startFreq: number,
-  endFreq: number,
-  durationSec: number,
-  gainPeak: number
-) {
+function playSfxFile(key: SfxKey, volumeFactor: number) {
   if (typeof window === 'undefined') return;
   if (getSavedSoundPref() !== 'on' || document.hidden) return;
-
-  const ctx = ensureAudioContext();
-  if (!ctx || ctx.state !== 'running') return;
-
-  try {
-    const scale = Math.max(0.25, getSavedVolume() / DEFAULT_VOLUME);
-    const peak = Math.min(0.1, gainPeak * scale);
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(startFreq, now);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, now + durationSec);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(peak, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + durationSec + 0.02);
-  } catch {
-    // Ignore restricted AudioContext errors
-  }
-}
-
-function playSfxFile(
-  key: SfxKey,
-  volumeFactor: number,
-  fallbackChime?: [number, number, number, number]
-) {
-  if (typeof window === 'undefined') return;
-  if (getSavedSoundPref() !== 'on' || document.hidden) return;
-
-  if (missingSfx.has(key)) {
-    if (fallbackChime) playSoftChime(...fallbackChime);
-    return;
-  }
+  if (brokenSfx.has(key)) return;
 
   let el = sfxPool.get(key);
   if (!el) {
     el = new Audio(SFX_PATHS[key]);
-    el.preload = 'none';
+    el.preload = 'metadata';
+    // Only mark broken on an actual network/decode error — never on autoplay block
     el.addEventListener('error', () => {
-      missingSfx.add(key);
+      console.warn('[sound] SFX failed to load:', SFX_PATHS[key]);
+      brokenSfx.add(key);
     });
     sfxPool.set(key, el);
   }
 
-  el.volume = Math.max(0, Math.min(1, getSavedVolume() * volumeFactor));
-  el.currentTime = 0;
-  el.play().catch(() => {
-    missingSfx.add(key);
-    if (fallbackChime) playSoftChime(...fallbackChime);
+  const vol = Math.max(0, Math.min(1, getSavedVolume() * volumeFactor));
+  if (vol <= 0) return;
+  el.muted = false;
+  el.volume = vol;
+  try {
+    el.currentTime = 0;
+  } catch {
+    // Ignore seek error before metadata loads
+  }
+  el.play().catch((err) => {
+    // Do NOT blacklist valid MP3s when browser blocks autoplay before gesture
+    const name = err?.name || '';
+    if (name !== 'NotAllowedError' && name !== 'AbortError') {
+      console.warn('[sound] SFX playback error:', key, name);
+    }
   });
 }
 
 export function playPlanetHoverSound() {
-  // Intentionally silent on hover to avoid noisy UI playback
+  // Intentionally silent on hover
 }
 
 export function playPlanetClickSound() {
-  playSfxFile('beep', 0.85, [520, 340, 0.16, 0.045]);
+  playSfxFile('beep', 0.85);
 }
 
 export function playCaseStudyOpenSound() {
-  playSfxFile('click', 0.8, [392, 587, 0.22, 0.04]);
+  playSfxFile('click', 0.8);
 }
 
 export function playCaseStudyCloseSound() {
-  playSfxFile('click', 0.65, [520, 310, 0.16, 0.032]);
+  playSfxFile('click', 0.65);
 }
 
 export function playSectionChangeSound() {
   const now = Date.now();
-  // Rate-limit chapter transition whoosh to at most once every 3.5 seconds
   if (now - lastWhooshAt < WHOOSH_COOLDOWN_MS) return;
   lastWhooshAt = now;
-  playSfxFile('whoosh', 0.55, [294, 330, 0.14, 0.02]);
+  playSfxFile('whoosh', 0.55);
 }
 
 export function playRadioStaticSound() {
   if (typeof window === 'undefined') return;
   if (!isAmbientPlaying() || document.hidden) return;
-  // Very quiet occasional ambience only while in the hero viewport
   if (window.scrollY > window.innerHeight * 0.85) return;
   playSfxFile('radio', 0.25);
 }

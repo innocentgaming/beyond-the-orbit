@@ -16,7 +16,8 @@
 - [x] `public/audio/space-whoosh.mp3` — Installed (`60,672` bytes)
 - [x] `public/audio/radio-static.mp3` — Installed (`259,134` bytes)
 - [x] `public/audio/hud-beep.mp3` — Installed (`44,303` bytes)
-- [x] `lib/sound.ts` wired for all 5 MP3 paths at `15%` default volume, seamless loop, fade-in/out, real playback state subscription, and tab-hide pause.
+- [x] `lib/sound.ts` wired for all 5 MP3 paths at `35%` default volume, seamless loop, fade-in/out, real playback state subscription, error reporting (`subscribeAudioError`), non-blacklisting SFX error handling, `preloadAmbientAudio()`, and tab-hide pause.
+- [x] Live Vercel HTTP 206 + MPEG magic byte audit confirmed all 5 MP3s and fallback WAV serve cleanly.
 - [x] `CREDITS.md` updated with all 5 Pixabay sources and licenses.
 
 ## Remaining / Needs Your Input

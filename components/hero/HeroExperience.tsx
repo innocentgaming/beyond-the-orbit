@@ -12,9 +12,11 @@ import {
   pauseAmbientMusic,
   playRadioStaticSound,
   playSectionChangeSound,
+  preloadAmbientAudio,
   setSavedSoundPref,
   setSavedVolume,
   startAmbientMusic,
+  subscribeAudioError,
   subscribePlaybackState,
 } from '@/lib/sound';
 
@@ -33,15 +35,20 @@ export function HeroExperience() {
   const [progress, setProgress] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [volume, setVolume] = useState(0.35);
   const [panelOpen, setPanelOpen] = useState(false);
   const [recruiterMode, setRecruiterMode] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    preloadAmbientAudio();
     // Button reflects ACTUAL playback state — never optimistic "ON"
     const unsubscribe = subscribePlaybackState((playing) => {
       setIsPlaying(playing);
+    });
+    const unsubscribeErr = subscribeAudioError((err) => {
+      setAudioError(err);
     });
 
     const pref = getSavedSoundPref();
@@ -103,6 +110,7 @@ export function HeroExperience() {
     return () => {
       window.clearInterval(radioInterval);
       unsubscribe();
+      unsubscribeErr();
       io.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('bto:toggle-sound', onShortcutToggle);
@@ -118,10 +126,10 @@ export function HeroExperience() {
     if (!isAmbientPlaying()) {
       setSavedSoundPref(true);
       if (getSavedVolume() <= 0) {
-        setVolume(0.28);
-        setSavedVolume(0.28);
+        setVolume(0.35);
+        setSavedVolume(0.35);
       }
-      startAmbientMusic();
+      startAmbientMusic(true);
     } else {
       setSavedSoundPref(false);
       pauseAmbientMusic(true);
@@ -144,7 +152,7 @@ export function HeroExperience() {
   const handleEnter = useCallback((withSound: boolean) => {
     setSavedSoundPref(withSound);
     if (withSound) {
-      startAmbientMusic();
+      startAmbientMusic(true);
     } else {
       pauseAmbientMusic(false);
     }
@@ -225,6 +233,15 @@ export function HeroExperience() {
               {Math.round((isPlaying ? volume : 0) * 100)}%
             </span>
           </div>
+        )}
+
+        {audioError && (
+          <span
+            role="alert"
+            className="rounded-full border border-red-400/40 bg-[#03040A]/90 px-3 py-1 font-mono text-[9px] text-red-300 backdrop-blur-md"
+          >
+            {audioError}
+          </span>
         )}
       </div>
   );
